@@ -1,0 +1,29 @@
+@page "/coupons"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ICouponManagementService CouponService
+
+<PageTitle>Coupons · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">PROMOTIONS</p><h1>Coupons</h1><p class="muted">Set time-limited percent or fixed discounts and optional redemption caps.</p></div><button class="btn btn-primary" @onclick="NewCoupon">＋ Create coupon</button></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+<section class="panel table-panel"><div class="table-toolbar"><div><strong>Store coupons</strong><span class="muted"> · @Rows.Count</span></div></div>
+@if (Loading) { <div class="loading-card">Loading coupons…</div> }
+else if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">%</div><h2>No coupons yet</h2><p>Create a code and share it with your customers at checkout.</p></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Code</th><th>Discount</th><th>Valid dates</th><th>Uses</th><th>Status</th><th></th></tr></thead><tbody>@foreach (var coupon in Rows) { <tr><td><strong class="coupon-code">@coupon.Code</strong></td><td>@Discount(coupon)</td><td>@coupon.StartsAtUtc.ToLocalTime().ToString("MMM d, yyyy") – @coupon.ExpiresAtUtc.ToLocalTime().ToString("MMM d, yyyy")</td><td>@coupon.UsageCount / @(coupon.UsageLimit?.ToString() ?? "∞")</td><td><span class="badge @(coupon.IsActive ? "badge-green" : "badge-muted")">@(coupon.IsActive ? "Active" : "Paused")</span></td><td class="actions"><button class="table-action" @onclick="() => EditCoupon(coupon)">Edit</button><button class="table-action" @onclick="() => ToggleAsync(coupon)">@(coupon.IsActive ? "Pause" : "Activate")</button></td></tr> }</tbody></table></div> }
+</section>
+@if (Editing) { <div class="confirm-shade"><section class="confirm-card coupon-modal"><button class="modal-close" @onclick="CloseEditor" aria-label="Close">×</button><p class="eyebrow">@(Draft.Id is null ? "NEW PROMOTION" : "EDIT PROMOTION")</p><h2>@(Draft.Id is null ? "Create a coupon" : "Update coupon")</h2><EditForm Model="Draft" OnValidSubmit="SaveAsync"><DataAnnotationsValidator/><div class="coupon-form-grid"><label class="field-stack"><span>Code</span><InputText class="field" @bind-Value="Draft.Code" maxlength="32" placeholder="SPRING15"/><ValidationMessage For="() => Draft.Code"/></label><label class="field-stack"><span>Discount type</span><InputSelect class="field" @bind-Value="Draft.DiscountType"><option value="Percent">Percent (%)</option><option value="Fixed">Fixed amount</option></InputSelect></label><label class="field-stack"><span>Value</span><InputNumber class="field" @bind-Value="Draft.Value" min="0.01" step="0.01"/><ValidationMessage For="() => Draft.Value"/></label><label class="field-stack"><span>Usage limit <small>blank = unlimited</small></span><InputNumber class="field" @bind-Value="Draft.UsageLimit" min="1"/></label><label class="field-stack"><span>Starts (local time)</span><InputDate class="field" Type="InputDateType.DateTimeLocal" @bind-Value="StartsLocal"/></label><label class="field-stack"><span>Expires (local time)</span><InputDate class="field" Type="InputDateType.DateTimeLocal" @bind-Value="ExpiresLocal"/></label></div><label class="coupon-active"><InputCheckbox @bind-Value="Draft.IsActive"/> Available at checkout</label><div class="form-actions"><button type="button" class="btn btn-soft" @onclick="CloseEditor">Cancel</button><button type="submit" class="btn btn-primary" disabled="@Saving">@(Saving ? "Saving…" : "Save coupon")</button></div></EditForm></section></div> }
+@code {
+    private List<CouponView> Rows = [];
+    private CouponDraft Draft = new();
+    private DateTime StartsLocal = DateTime.Now;
+    private DateTime ExpiresLocal = DateTime.Now.AddMonths(1);
+    private bool Loading = true, Editing, Saving;
+    private string? Error;
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private async Task LoadAsync() { Loading = true; try { Rows = (await CouponService.GetCouponsAsync()).ToList(); } catch (Exception ex) { Error = ex.Message; } finally { Loading = false; } }
+    private void NewCoupon() { Draft = new CouponDraft { StartsAtUtc = DateTimeOffset.UtcNow, ExpiresAtUtc = DateTimeOffset.UtcNow.AddMonths(1) }; StartsLocal = DateTime.Now; ExpiresLocal = DateTime.Now.AddMonths(1); Editing = true; Error = null; }
+    private void EditCoupon(CouponView coupon) { Draft = new CouponDraft { Id = coupon.Id, Code = coupon.Code, DiscountType = coupon.DiscountType, Value = coupon.Value, UsageLimit = coupon.UsageLimit, IsActive = coupon.IsActive }; StartsLocal = coupon.StartsAtUtc.ToLocalTime().DateTime; ExpiresLocal = coupon.ExpiresAtUtc.ToLocalTime().DateTime; Editing = true; Error = null; }
+    private void CloseEditor() { Editing = false; Error = null; }
+    private async Task SaveAsync() { Saving = true; Error = null; try { Draft.StartsAtUtc = new DateTimeOffset(DateTime.SpecifyKind(StartsLocal, DateTimeKind.Local)).ToUniversalTime(); Draft.ExpiresAtUtc = new DateTimeOffset(DateTime.SpecifyKind(ExpiresLocal, DateTimeKind.Local)).ToUniversalTime(); await CouponService.SaveCouponAsync(Draft); Editing = false; await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } finally { Saving = false; } }
+    private async Task ToggleAsync(CouponView coupon) { Error = null; try { await CouponService.SetCouponActiveAsync(coupon.Id, !coupon.IsActive); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } }
+    private static string Discount(CouponView coupon) => coupon.DiscountType == CouponDiscountTypes.Percent ? $"{coupon.Value:0.##}% off" : $"{coupon.Value:N2} off";
+}

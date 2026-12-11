@@ -1,0 +1,22 @@
+<Router AppAssembly="@typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+            <Authorizing>
+                <div class="grid min-h-screen place-items-center text-sm text-slate-500">Checking your session…</div>
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <section class="mx-auto max-w-3xl p-10">
+                <p class="text-sm font-semibold uppercase tracking-widest text-forest-700">404 · Not found</p>
+                <h1 class="mt-3 text-3xl font-bold">That page does not exist</h1>
+                <a class="mt-5 inline-block text-forest-700 underline" href="/">Return to dashboard</a>
+            </section>
+        </LayoutView>
+    </NotFound>
+</Router>

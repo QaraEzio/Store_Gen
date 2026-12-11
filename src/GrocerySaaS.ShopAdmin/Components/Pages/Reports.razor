@@ -1,0 +1,17 @@
+@page "/reports"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject Phase8ReportService ReportService
+<PageTitle>Reports · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">ANALYTICS</p><h1>Reports</h1><p class="muted">Tenant-scoped sales, product and delivery performance.</p></div></div>
+<div class="panel" style="padding:1.25rem;margin-bottom:1rem"><label>From <input type="date" @bind="From" /></label> <label>Through <input type="date" @bind="Through" /></label> <button class="btn btn-primary" @onclick="Load">Refresh</button></div>
+<div class="panel" style="padding:1.25rem;margin-bottom:1rem"><h2>Sales by day</h2><p><a href="@($"/reports/sales.xlsx?period=day&{DateQuery}")">Excel</a> · <a href="@($"/reports/sales.pdf?period=day&{DateQuery}")">PDF</a></p><table><thead><tr><th>Date</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>@foreach(var row in Sales){<tr><td>@row.Period</td><td>@row.Orders</td><td>@row.Revenue.ToString("C")</td></tr>}</tbody></table></div>
+<div class="panel" style="padding:1.25rem"><h2>Top products</h2><p><a href="@($"/reports/top-products.xlsx?{DateQuery}")">Excel</a> · <a href="@($"/reports/top-products.pdf?{DateQuery}")">PDF</a></p><table><thead><tr><th>Product</th><th>Quantity</th><th>Revenue</th></tr></thead><tbody>@foreach(var row in Top){<tr><td>@row.Product</td><td>@row.Quantity</td><td>@row.Revenue.ToString("C")</td></tr>}</tbody></table><h2>Delivery performance</h2><p><a href="@($"/reports/delivery.xlsx?{DateQuery}")">Excel</a> · <a href="@($"/reports/delivery.pdf?{DateQuery}")">PDF</a></p><table><thead><tr><th>Status</th><th>Orders</th><th>Average delivered time (hours)</th></tr></thead><tbody>@foreach(var row in Delivery){<tr><td>@row.Status</td><td>@row.Orders</td><td>@row.AverageHours.ToString("0.0")</td></tr>}</tbody></table></div>
+@code {
+    private DateTime From = DateTime.UtcNow.Date.AddDays(-30), Through = DateTime.UtcNow.Date;
+    private string DateQuery => $"from={From:yyyy-MM-dd}&through={Through:yyyy-MM-dd}";
+    private IReadOnlyList<SalesReportRow> Sales = Array.Empty<SalesReportRow>();
+    private IReadOnlyList<TopProductRow> Top = Array.Empty<TopProductRow>();
+    private IReadOnlyList<DeliveryReportRow> Delivery = Array.Empty<DeliveryReportRow>();
+    protected override Task OnInitializedAsync() => Load();
+    private async Task Load(){Sales=await ReportService.SalesAsync("day",From,Through);Top=await ReportService.TopProductsAsync(From,Through);Delivery=await ReportService.DeliveryAsync(From,Through);}
+}

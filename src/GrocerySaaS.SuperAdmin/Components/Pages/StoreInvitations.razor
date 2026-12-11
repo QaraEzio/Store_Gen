@@ -1,0 +1,102 @@
+@page "/stores/{TenantId:guid}/invitations"
+@attribute [Authorize(Policy = "PlatformSuperAdmin")]
+@inject StoreService StoresService
+@inject InvitationAdminService Invitations
+
+<PageTitle>Store invitations · MarketPilot</PageTitle>
+<div class="flex items-center gap-2 text-xs font-semibold text-slate-400"><a href="/stores" class="hover:text-forest-700">Stores</a><span>/</span><span class="text-slate-700">Invitations</span></div>
+@if (_loading)
+{
+    <div class="panel mt-7 h-64 animate-pulse bg-slate-100"></div>
+}
+else if (_store is null)
+{
+    <div class="mt-7 rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">Store not found.</div>
+}
+else
+{
+    <div class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Onboarding</p><h1 class="mt-2 text-3xl font-extrabold tracking-tight">Invitations</h1><p class="mt-2 text-sm text-slate-500">@_store.Name · @($"{_store.Subdomain}.yourbrand.com")</p></div><a href="/stores/@TenantId/edit" class="btn-secondary">Edit store</a></div>
+    @if (!_store.IsActive) { <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">This store is suspended. Reactivate it before sending an invitation.</div> }
+    @if (!string.IsNullOrWhiteSpace(_message)) { <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">@_message</div> }
+    @if (!string.IsNullOrWhiteSpace(_error)) { <div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">@_error</div> }
+
+    <div class="mt-7 grid gap-6 xl:grid-cols-[.85fr_1.4fr]">
+        <section class="panel h-fit p-5 sm:p-6">
+            <div class="grid h-11 w-11 place-items-center rounded-2xl bg-forest-50 text-xl text-forest-700">✉</div>
+            <h2 class="mt-4 text-lg font-extrabold">Send an invite</h2><p class="mt-1 text-sm leading-6 text-slate-500">A fresh one-time setup link is emailed to the shopkeeper admin. It expires in 48 hours.</p>
+            <label class="label mt-5" for="invite-email">Shopkeeper email</label><input id="invite-email" class="field" type="email" @bind="_email" placeholder="owner@example.com" />
+            <button class="btn-primary mt-4 w-full" disabled="@(_sending || !_store.IsActive)" @onclick="SendAsync">@(_sending ? "Sending…" : "Send / resend invitation")</button>
+            <p class="mt-3 text-[11px] leading-5 text-slate-400">Resending cancels any older pending link and creates a new random token. Only its SHA-256 hash is kept in PostgreSQL.</p>
+        </section>
+        <section class="panel overflow-hidden">
+            <div class="border-b border-slate-100 px-5 py-5 sm:px-6"><h2 class="font-bold">Invitation history</h2><p class="mt-1 text-xs text-slate-500">Latest and previous invitations for this store.</p></div>
+            @if (_invites.Count == 0)
+            {
+                <div class="p-10 text-center text-sm text-slate-500">No invitations sent yet.</div>
+            }
+            else
+            {
+                <div class="divide-y divide-slate-100">
+                    @foreach (var invite in _invites)
+                    {
+                        <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                            <div class="min-w-0"><p class="truncate text-sm font-semibold text-slate-800">@invite.Email</p><p class="mt-1 text-xs text-slate-400">Sent @invite.CreatedAtUtc.ToLocalTime().ToString("MMM d, yyyy · h:mm tt") · expires @invite.ExpiresAtUtc.ToLocalTime().ToString("MMM d, h:mm tt")</p></div>
+                            <div class="flex shrink-0 items-center gap-3"><span class="rounded-full px-2.5 py-1 text-[10px] font-bold @StatusClass(invite.Status)">@invite.Status</span>
+                                @if (invite.Status == "Pending") { <button class="text-xs font-bold text-red-600 hover:underline" @onclick="() => CancelAsync(invite.Id)">Cancel</button> }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid TenantId { get; set; }
+    private StoreHeader? _store;
+    private IReadOnlyList<InvitationRow> _invites = Array.Empty<InvitationRow>();
+    private string _email = string.Empty;
+    private string? _message;
+    private string? _error;
+    private bool _loading = true;
+    private bool _sending;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _store = await StoresService.GetHeaderAsync(TenantId);
+            _invites = _store is null ? Array.Empty<InvitationRow>() : await Invitations.GetForTenantAsync(TenantId);
+            if (_invites.Count > 0) _email = _invites[0].Email;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task SendAsync()
+    {
+        _sending = true; _error = null; _message = null;
+        try { await Invitations.SendOrResendAsync(TenantId, _email); _message = "A new invite was sent. The prior pending link has been cancelled."; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; await LoadAsync(); }
+        finally { _sending = false; }
+    }
+
+    private async Task CancelAsync(Guid id)
+    {
+        _error = null; _message = null;
+        try { await Invitations.CancelAsync(TenantId, id); _message = "Invitation cancelled."; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static string StatusClass(string status) => status switch
+    {
+        "Accepted" => "bg-emerald-50 text-emerald-700",
+        "Pending" => "bg-amber-50 text-amber-700",
+        "Expired" => "bg-red-50 text-red-600",
+        _ => "bg-slate-100 text-slate-500"
+    };
+}

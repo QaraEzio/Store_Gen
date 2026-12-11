@@ -1,0 +1,54 @@
+@page "/accept-invite"
+@model AcceptModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Accept shop invitation · MarketPilot";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="min-h-screen bg-slate-50">
+    <main class="grid min-h-screen place-items-center px-5 py-12">
+        <section class="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-panel sm:p-9">
+            <a href="/" class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-forest-700 text-white">▤</span><span class="font-extrabold text-slate-900">Market<span class="text-forest-700">Pilot</span></span></a>
+            @if (Model.InviteAccepted)
+            {
+                <div class="mt-8 grid h-14 w-14 place-items-center rounded-2xl bg-emerald-50 text-2xl text-emerald-700">✓</div>
+                <p class="mt-5 text-xs font-bold uppercase tracking-[.18em] text-emerald-700">Setup complete</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Your password is set</h1>
+                <p class="mt-3 text-sm leading-6 text-slate-500">Your shop administrator account is ready. Keep your password private; the link you used can no longer be reused.</p>
+                @if (!string.IsNullOrWhiteSpace(Model.ShopAdminLoginUrl)) { <a class="btn-primary mt-6 w-full py-3" href="@Model.ShopAdminLoginUrl">Go to your shop admin sign in <span class="ml-2">→</span></a> } else { <p class="mt-6 rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-600">Your shop administrator account is ready. Open your store’s shop admin address to sign in.</p> }
+            }
+            else if (Model.Preview is null)
+            {
+                <div class="mt-8 grid h-14 w-14 place-items-center rounded-2xl bg-red-50 text-2xl text-red-600">!</div>
+                <p class="mt-5 text-xs font-bold uppercase tracking-[.18em] text-red-600">Invite unavailable</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight">This link can’t be used</h1>
+                <p class="mt-3 text-sm leading-6 text-slate-500">@Model.ErrorMessage</p>
+                <p class="mt-5 text-sm text-slate-500">Ask the platform owner to send a fresh invitation.</p>
+            }
+            else
+            {
+                <p class="mt-8 text-xs font-bold uppercase tracking-[.18em] text-forest-700">Shopkeeper onboarding</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Set up your account</h1>
+                <p class="mt-3 text-sm leading-6 text-slate-500">You were invited as an administrator for <strong class="text-slate-800">@Model.Preview.TenantName</strong>. Create a password for <strong class="text-slate-800">@Model.Preview.Email</strong>.</p>
+                <p class="mt-3 text-xs text-slate-400">This one-time link expires @Model.Preview.ExpiresAtUtc.ToLocalTime().ToString("MMM d, yyyy 'at' h:mm tt").</p>
+                @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">@Model.ErrorMessage</div> }
+                <form method="post" class="mt-6 space-y-4">
+                    <input asp-for="Input.Token" type="hidden" />
+                    <div asp-validation-summary="ModelOnly" class="text-xs text-red-600"></div>
+                    <div><label asp-for="Input.Password" class="label">New password</label><input asp-for="Input.Password" class="field" type="password" autocomplete="new-password" placeholder="At least 12 characters" /><span asp-validation-for="Input.Password" class="mt-1 block text-xs text-red-600"></span><p class="mt-1.5 text-[11px] text-slate-400">Use 12+ characters, including uppercase, lowercase, number and symbol.</p></div>
+                    <div><label asp-for="Input.ConfirmPassword" class="label">Confirm password</label><input asp-for="Input.ConfirmPassword" class="field" type="password" autocomplete="new-password" /><span asp-validation-for="Input.ConfirmPassword" class="mt-1 block text-xs text-red-600"></span></div>
+                    <button type="submit" class="btn-primary w-full py-3">Create shop admin account <span class="ml-2">→</span></button>
+                </form>
+                <p class="mt-5 text-center text-[11px] leading-5 text-slate-400">MarketPilot staff will never ask you to share your password.</p>
+            }
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,38 @@
+@page "/settings"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+@inject StoreThemeState ThemeState
+<PageTitle>Store settings · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">STORE PROFILE</p><h1>Store settings</h1><p class="muted">Update the details and colors used across your store workspace.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Saved) { <div class="alert alert-success">✓ &nbsp; Store settings saved. Your theme has been updated across this workspace.</div> }
+@if (Busy) { <div class="panel loading-card">Loading settings…</div> }
+else {
+<EditForm Model="Draft" OnValidSubmit="SaveAsync"><DataAnnotationsValidator />
+<div class="form-layout settings-layout"><section class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">STORE IDENTITY</p><h2>How your store appears</h2></div><span class="step-bubble">01</span></div><div class="form-grid">
+<div class="span-2"><label class="label">Store name</label><InputText class="field" @bind-Value="Draft.Name" /><ValidationMessage For="() => Draft.Name" /></div>
+<div class="span-2"><label class="label">Store logo <span class="optional">PNG, JPEG or WebP · max 5 MB</span></label><label class="image-upload"><InputFile OnChange="SelectLogo" accept="image/png,image/jpeg,image/webp" class="upload-control" /><span class="upload-icon">↑</span><span><strong>Choose a store logo</strong><small>@(LogoFile?.Name ?? "A transparent PNG or WebP works well")</small></span></label>@if (!string.IsNullOrWhiteSpace(CurrentLogo)) { <div class="settings-logo-preview"><img src="@CurrentLogo" alt="Current store logo" /><span>Current logo</span></div> }</div>
+</div>
+<div class="section-divider"></div><div class="panel-heading"><div><p class="eyebrow">BRAND COLORS</p><h2>Make it feel like your store</h2></div><span class="step-bubble">02</span></div><div class="form-grid color-grid">
+<div><label class="label">Primary color</label><div class="color-field"><input type="color" @bind="Draft.PrimaryColor" /><InputText class="field" @bind-Value="Draft.PrimaryColor" /></div><ValidationMessage For="() => Draft.PrimaryColor" /></div>
+<div><label class="label">Secondary color</label><div class="color-field"><input type="color" @bind="Draft.SecondaryColor" /><InputText class="field" @bind-Value="Draft.SecondaryColor" /></div><ValidationMessage For="() => Draft.SecondaryColor" /></div>
+</div>
+<div class="section-divider"></div><div class="panel-heading"><div><p class="eyebrow">LOCALIZATION & CONTACT</p><h2>Store details</h2></div><span class="step-bubble">03</span></div><div class="form-grid">
+<div><label class="label">Currency</label><InputSelect class="field" @bind-Value="Draft.Currency"><option value="USD">USD · US dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · Pound sterling</option><option value="MMK">MMK · Myanmar kyat</option><option value="INR">INR · Indian rupee</option><option value="THB">THB · Thai baht</option><option value="SGD">SGD · Singapore dollar</option><option value="CAD">CAD · Canadian dollar</option><option value="AUD">AUD · Australian dollar</option></InputSelect></div>
+<div><label class="label">Contact email <span class="optional">Optional</span></label><InputText class="field" type="email" @bind-Value="Draft.ContactEmail" placeholder="hello@yourstore.com" /><ValidationMessage For="() => Draft.ContactEmail" /></div>
+<div><label class="label">Contact phone <span class="optional">Optional</span></label><InputText class="field" @bind-Value="Draft.ContactPhone" placeholder="+1 555 0100" /><ValidationMessage For="() => Draft.ContactPhone" /></div>
+</div><div class="form-actions"><span class="tiny-note">Changes apply to this store only.</span><button class="btn btn-primary" type="submit" disabled="@Saving">@(Saving ? "Saving…" : "Save settings")</button></div></section>
+<aside class="panel theme-preview-panel" style="@PreviewStyle"><p class="eyebrow">LIVE PREVIEW</p><h2>Workspace colors</h2><p class="muted">Preview the colors before saving.</p><div class="preview-shell"><div class="preview-sidebar"><span class="preview-logo">@(string.IsNullOrEmpty(Draft.Name) ? "S" : Draft.Name[..1].ToUpperInvariant())</span><span class="preview-nav active">Overview</span><span class="preview-nav">Products</span><span class="preview-nav">Inventory</span></div><div class="preview-main"><span class="preview-heading">@(Draft.Name is { Length: > 0 } ? Draft.Name : "Your store")</span><div class="preview-tile"><small>CATALOG ITEMS</small><strong>128</strong><span class="preview-button">+ Add product</span></div><div class="preview-dots"><i></i><i></i><i></i></div></div></div><div class="color-swatches"><span><i class="swatch-primary"></i>Primary</span><span><i class="swatch-secondary"></i>Secondary</span></div><div class="settings-info"><strong>Keep it accessible</strong><p>Choose readable colors that contrast well with white text and surfaces.</p></div></aside></div>
+</EditForm>
+}
+@code {
+    private StoreSettingsDraft Draft = new();
+    private string? CurrentLogo, Error;
+    private string PreviewStyle => $"--preview-primary:{SafeColor(Draft.PrimaryColor, "#166534")};--preview-secondary:{SafeColor(Draft.SecondaryColor, "#f59e0b")}";
+    private IBrowserFile? LogoFile;
+    private bool Busy = true, Saving, Saved;
+    protected override async Task OnInitializedAsync() { try { Draft = await Shop.GetSettingsAsync(); CurrentLogo = (await Shop.GetThemeAsync()).LogoPath; } catch (Exception ex) { Error = ex.Message; } finally { Busy = false; } }
+    private void SelectLogo(InputFileChangeEventArgs args) { LogoFile = args.File; Saved = false; }
+    private async Task SaveAsync() { Saving = true; Saved = false; Error = null; try { await Shop.SaveSettingsAsync(Draft, LogoFile); var theme = await Shop.GetThemeAsync(); CurrentLogo = theme.LogoPath; ThemeState.Set(theme); Saved = true; } catch (Exception ex) { Error = ex.Message; } finally { Saving = false; } }
+    private static string SafeColor(string color, string fallback) => System.Text.RegularExpressions.Regex.IsMatch(color ?? "", "^#[0-9a-fA-F]{6}$") ? color! : fallback;
+}

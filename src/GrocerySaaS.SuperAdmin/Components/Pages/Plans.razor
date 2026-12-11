@@ -1,0 +1,90 @@
+@page "/plans"
+@attribute [Authorize(Policy = "PlatformSuperAdmin")]
+@inject PlanService PlansService
+
+<PageTitle>Plans · MarketPilot</PageTitle>
+<div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+    <div><p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Subscriptions</p><h1 class="mt-2 text-3xl font-extrabold tracking-tight">Plans</h1><p class="mt-2 text-sm text-slate-500">Set product and delivery limits, pricing and feature access.</p></div>
+    <button class="btn-primary" @onclick="StartNew">＋ New plan</button>
+</div>
+@if (!string.IsNullOrWhiteSpace(_message)) { <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">@_message</div> }
+@if (!string.IsNullOrWhiteSpace(_error)) { <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">@_error</div> }
+
+@if (_loading)
+{
+    <div class="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3"><div class="panel h-64 animate-pulse bg-slate-100"></div><div class="panel h-64 animate-pulse bg-slate-100"></div></div>
+}
+else
+{
+    <div class="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <div class="grid gap-4 md:grid-cols-2">
+            @foreach (var plan in _plans)
+            {
+                <article class="panel p-5 sm:p-6">
+                    <div class="flex items-start justify-between gap-4"><div><span class="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold @(plan.IsActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")">@(plan.IsActive ? "ACTIVE" : "INACTIVE")</span><h2 class="mt-3 text-xl font-extrabold">@plan.Name</h2></div><button class="rounded-lg px-3 py-1.5 text-xs font-bold text-forest-700 hover:bg-forest-50" @onclick="() => StartEdit(plan.Id)">Edit plan</button></div>
+                    <div class="mt-5 flex items-end gap-1"><span class="text-3xl font-extrabold">@plan.MonthlyPrice.ToString("C2", CultureInfo.GetCultureInfo(CurrencyCulture))</span><span class="pb-1 text-xs text-slate-500">/ month</span></div>
+                    <div class="mt-5 grid grid-cols-2 gap-3"><div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Products</p><p class="mt-1 text-lg font-bold">@plan.MaxProducts.ToString("N0")</p></div><div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Delivery team</p><p class="mt-1 text-lg font-bold">@plan.MaxDeliveryMen</p></div></div>
+                    <div class="mt-5 border-t border-slate-100 pt-4"><p class="mb-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Features</p><div class="flex flex-wrap gap-2"><FeatureTag Enabled="@plan.Reports" Text="Reports" /><FeatureTag Enabled="@plan.Coupons" Text="Coupons" /><FeatureTag Enabled="@plan.OnlinePayments" Text="Online payments" /></div></div>
+                    <p class="mt-4 text-xs text-slate-400">Used by @plan.StoreCount @(plan.StoreCount == 1 ? "store" : "stores")</p>
+                </article>
+            }
+            @if (_plans.Count == 0) { <div class="panel p-10 text-center text-sm text-slate-500">No plans yet. Create a plan to start assigning stores.</div> }
+        </div>
+
+        @if (_editing)
+        {
+            <section class="panel p-5 sm:p-6 xl:sticky xl:top-8">
+                <div class="flex items-start justify-between"><div><p class="text-xs font-bold uppercase tracking-wider text-forest-700">Plan editor</p><h2 class="mt-1 text-lg font-extrabold">@(_draft.Id is null ? "New plan" : "Edit plan")</h2></div><button type="button" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100" @onclick="CancelEdit" aria-label="Close">×</button></div>
+                <EditForm Model="_draft" OnValidSubmit="SaveAsync" class="mt-5 space-y-4">
+                    <DataAnnotationsValidator />
+                    <div><label class="label" for="plan-name">Plan name</label><InputText id="plan-name" class="field" @bind-Value="_draft.Name" /><ValidationMessage For="@(() => _draft.Name)" class="mt-1 block text-xs text-red-600" /></div>
+                    <div class="grid grid-cols-2 gap-3"><div><label class="label" for="plan-products">Max products</label><InputNumber id="plan-products" class="field" @bind-Value="_draft.MaxProducts" /><ValidationMessage For="@(() => _draft.MaxProducts)" class="mt-1 block text-xs text-red-600" /></div><div><label class="label" for="plan-delivery">Delivery men</label><InputNumber id="plan-delivery" class="field" @bind-Value="_draft.MaxDeliveryMen" /><ValidationMessage For="@(() => _draft.MaxDeliveryMen)" class="mt-1 block text-xs text-red-600" /></div></div>
+                    <div><label class="label" for="plan-price">Monthly price</label><div class="relative"><span class="absolute left-3 top-2.5 text-sm text-slate-400">$</span><InputNumber id="plan-price" class="field pl-7" @bind-Value="_draft.MonthlyPrice" step="0.01" /></div><ValidationMessage For="@(() => _draft.MonthlyPrice)" class="mt-1 block text-xs text-red-600" /></div>
+                    <div class="space-y-3 rounded-xl bg-slate-50 p-4"><p class="text-xs font-bold text-slate-700">Included features</p><label class="flex items-center gap-2 text-sm text-slate-600"><InputCheckbox @bind-Value="_draft.Reports" class="h-4 w-4 rounded border-slate-300 text-forest-700" /> Reports</label><label class="flex items-center gap-2 text-sm text-slate-600"><InputCheckbox @bind-Value="_draft.Coupons" class="h-4 w-4 rounded border-slate-300 text-forest-700" /> Coupons</label><label class="flex items-center gap-2 text-sm text-slate-600"><InputCheckbox @bind-Value="_draft.OnlinePayments" class="h-4 w-4 rounded border-slate-300 text-forest-700" /> Online payments</label></div>
+                    <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><InputCheckbox @bind-Value="_draft.IsActive" class="h-4 w-4 rounded border-slate-300 text-forest-700" /> Available for new stores</label>
+                    <div class="flex gap-2 pt-2"><button type="submit" class="btn-primary flex-1" disabled="@_saving">@(_saving ? "Saving…" : "Save plan")</button><button type="button" class="btn-secondary" @onclick="CancelEdit">Cancel</button></div>
+                </EditForm>
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<PlanRow> _plans = Array.Empty<PlanRow>();
+    private PlanDraft _draft = new();
+    private bool _loading = true;
+    private bool _saving;
+    private bool _editing;
+    private string? _message;
+    private string? _error;
+    private const string CurrencyCulture = "en-US";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _plans = await PlansService.GetAllAsync(); _error = null; }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void StartNew() { _draft = new PlanDraft(); _editing = true; _error = null; _message = null; }
+
+    private async Task StartEdit(Guid id)
+    {
+        _error = null; _message = null;
+        try { _draft = await PlansService.GetDraftAsync(id) ?? throw new KeyNotFoundException("Plan not found."); _editing = true; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void CancelEdit() { _editing = false; _draft = new PlanDraft(); }
+
+    private async Task SaveAsync()
+    {
+        _saving = true; _error = null;
+        try { await PlansService.SaveAsync(_draft); _message = "Plan saved."; _editing = false; await LoadAsync(); }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+}

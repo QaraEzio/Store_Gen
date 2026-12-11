@@ -1,0 +1,67 @@
+@page "/products/new"
+@page "/products/{Id:guid}"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+<PageTitle>@(Id is null ? "New product" : "Edit product") · Shop admin</PageTitle>
+<div class="page-heading"><div><a class="back-link" href="/products">← Products</a><p class="eyebrow">CATALOG ITEM</p><h1>@(Id is null ? "Create product" : "Edit product")</h1><p class="muted">Add accurate details so your team can find and manage this item.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Busy) { <div class="panel loading-card">Loading product…</div> }
+else {
+<EditForm Model="Draft" OnValidSubmit="SaveAsync"><DataAnnotationsValidator />
+<div class="form-layout product-form-layout"><section class="form-main-column">
+<div class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">PRODUCT DETAILS</p><h2>The essentials</h2></div><span class="step-bubble">01</span></div><div class="form-grid">
+<div class="span-2"><label class="label">Product name</label><InputText class="field" @bind-Value="Draft.Name" placeholder="e.g. Organic avocados" /><ValidationMessage For="() => Draft.Name" /></div>
+<div class="span-2"><label class="label">Description <span class="optional">Optional</span></label><InputTextArea class="field textarea" @bind-Value="Draft.Description" rows="3" placeholder="Describe the product for your team and shoppers" /><ValidationMessage For="() => Draft.Description" /></div>
+<div><label class="label">SKU</label><InputText class="field" @bind-Value="Draft.Sku" placeholder="e.g. AVO-001" /><ValidationMessage For="() => Draft.Sku" /></div>
+<div><label class="label">Category</label><InputSelect class="field" @bind-Value="Draft.CategoryId"><option value="">Uncategorized</option>@foreach (var option in Categories) { <option value="@option.Id">@option.Label</option> }</InputSelect></div>
+</div></div>
+<div class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">PRICE & STOCK</p><h2>Set how it’s sold</h2></div><span class="step-bubble">02</span></div><div class="form-grid">
+<div><label class="label">Regular price <span class="currency">@Currency</span></label><InputNumber class="field" @bind-Value="Draft.Price" min="0.01" step="0.01" /><ValidationMessage For="() => Draft.Price" /></div>
+<div><label class="label">Discount price <span class="optional">Optional</span></label><InputNumber class="field" @bind-Value="Draft.DiscountPrice" min="0.01" step="0.01" placeholder="No discount" /><ValidationMessage For="() => Draft.DiscountPrice" /></div>
+<div><label class="label">Unit</label><InputSelect class="field" @bind-Value="Draft.Unit"><option>each</option><option>kg</option><option>g</option><option>lb</option><option>litre</option><option>ml</option><option>bunch</option><option>pack</option><option>box</option></InputSelect><ValidationMessage For="() => Draft.Unit" /></div>
+<div><label class="label">Low-stock alert at</label><InputNumber class="field" @bind-Value="Draft.LowStockThreshold" min="0" /><small class="field-hint">Show a warning at or below this quantity.</small></div>
+@if (Id is null) { <div><label class="label">Opening stock</label><InputNumber class="field" @bind-Value="Draft.InitialStock" min="0" /><small class="field-hint">This creates an opening-stock movement.</small></div> }
+else { <div class="stock-edit-note"><span class="metric-icon icon-amber">↕</span><span><strong>Current stock: @CurrentStock @Draft.Unit</strong><small>Record all stock changes from <a href="/inventory">Inventory</a> to keep an audit trail.</small></span></div> }
+</div></div>
+<div class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">PRODUCT PHOTOS</p><h2>Show it at its best</h2></div><span class="step-bubble">03</span></div><p class="muted compact">Upload up to 8 PNG, JPEG or WebP images. The first photo is used as the product thumbnail.</p><label class="image-upload"><InputFile OnChange="SelectImages" accept="image/png,image/jpeg,image/webp" multiple class="upload-control" /><span class="upload-icon">↑</span><span><strong>Choose product images</strong><small>@(SelectedImages.Count == 0 ? "Add up to 8 photos · max 5 MB each" : $"{SelectedImages.Count} new photo(s) selected")</small></span></label>
+@if (SelectedImages.Count > 0) { <div class="image-strip">@foreach (var file in SelectedImages) { <span class="new-image-chip">▧ @file.Name</span> }</div> }
+@if (CurrentImages.Count > 0) { <div class="existing-images">@foreach (var image in CurrentImages) { <div class="image-tile @(RemoveImageIds.Contains(image.Id) ? "image-removed" : "")"><img src="@image.Path" alt="Product photo" /><button type="button" class="image-remove" @onclick="() => ToggleRemove(image.Id)">@(RemoveImageIds.Contains(image.Id) ? "Undo" : "Remove")</button>@if (image.IsPrimary) { <span class="primary-tag">PRIMARY</span> }</div> }</div> }
+</div>
+<div class="form-actions"><a class="btn btn-soft" href="/products">Cancel</a><button class="btn btn-primary" type="submit" disabled="@Saving">@(Saving ? "Saving…" : "Save product")</button></div>
+</section><aside class="panel tips-panel"><p class="eyebrow">A FEW GOOD HABITS</p><h2>Keep your catalog tidy</h2><ul class="check-list"><li><span>✓</span> Use one unique SKU for each product.</li><li><span>✓</span> A discount price must be lower than the regular price.</li><li><span>✓</span> Use Inventory to change stock after setup.</li><li><span>✓</span> Watch the low-stock alert so you can reorder in time.</li></ul><div class="plan-limit-note">Products on this store are capped by the active plan. Archived products don’t count toward the limit.</div></aside></div>
+</EditForm>
+}
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    private ProductDraft Draft = new();
+    private List<SelectOption> Categories = [];
+    private List<ProductImageRow> CurrentImages = [];
+    private HashSet<Guid> RemoveImageIds = [];
+    private List<IBrowserFile> SelectedImages = [];
+    private string Currency = "USD";
+    private int CurrentStock;
+    private bool Busy = true, Saving;
+    private string? Error;
+    protected override async Task OnParametersSetAsync() {
+        Busy = true; Error = null;
+        try {
+            CurrentImages = []; RemoveImageIds.Clear(); SelectedImages = []; CurrentStock = 0;
+            Categories = (await Shop.GetCategoryOptionsAsync()).ToList();
+            Currency = (await Shop.GetThemeAsync()).Currency;
+            if (Id is Guid id) { Draft = await Shop.GetProductDraftAsync(id); CurrentImages = (await Shop.GetProductImagesAsync(id)).ToList(); var row = (await Shop.GetProductsAsync()).Single(x => x.Id == id); CurrentStock = row.StockQuantity; }
+            else Draft = new ProductDraft();
+        } catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+    private void SelectImages(InputFileChangeEventArgs args) { try { SelectedImages = args.GetMultipleFiles(8).ToList(); } catch (Exception ex) { Error = ex.Message; } }
+    private void ToggleRemove(Guid id) { if (!RemoveImageIds.Add(id)) RemoveImageIds.Remove(id); }
+    private async Task SaveAsync() {
+        Saving = true; Error = null;
+        try { var state = await AuthState.GetAuthenticationStateAsync(); var rawId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; Guid? actorId = Guid.TryParse(rawId, out var userId) ? userId : null;
+            await Shop.SaveProductAsync(Draft, SelectedImages, RemoveImageIds, actorId); Nav.NavigateTo("/products"); }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Saving = false; }
+    }
+}

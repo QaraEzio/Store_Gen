@@ -1,0 +1,15 @@
+@page "/delivery/orders/{Id:guid}"
+@attribute [Authorize(Roles = RoleNames.DeliveryMan)]
+@inject OrderWorkflowService Orders
+
+<PageTitle>Delivery details</PageTitle>
+@if (Loading) { <div class="loading-state">Loading delivery…</div> }
+else if (Detail is null) { <section class="empty-state"><h1>Delivery not found</h1><p>This order is not assigned to your account.</p><a href="/delivery">Back to deliveries</a></section> }
+else { var order = Detail.Order; <section class="driver-detail-page"><a class="back-link" href="/delivery">← My deliveries</a><div class="driver-order-top"><div><p class="eyebrow">@order.DeliveryAreaName</p><h1>@order.OrderNumber</h1></div><span class="status-pill">@CustomerOrderStatuses.Display(order.Status)</span></div><article class="mobile-detail-card"><h2>Deliver to</h2><strong>@order.CustomerName · @order.PhoneNumber</strong><p>@order.AddressLine1@if (!string.IsNullOrWhiteSpace(order.AddressLine2)) { <span>, @order.AddressLine2</span>}<br/>@order.City@if (!string.IsNullOrWhiteSpace(order.Region)) { <span>, @order.Region</span>} @order.PostalCode · @order.Country</p><a class="button button-primary full-button" href="https://maps.google.com/?q=@Uri.EscapeDataString($"{order.AddressLine1}, {order.City}, {order.Country}")" target="_blank" rel="noopener">Open directions ↗</a><a class="button button-soft full-button" href="tel:@order.PhoneNumber">Call customer</a></article><article class="mobile-detail-card"><h2>Order contents</h2>@foreach (var line in Detail.Items) { <div class="order-line"><span class="order-quantity">@line.Quantity ×</span><div class="order-line-name"><strong>@line.ProductName</strong><small>@line.Unit</small></div><strong>@line.LineTotal.ToString("N2")</strong></div> }<div class="summary-total"><span>Cash to collect</span><strong>@order.Total.ToString("N2")</strong></div></article><article class="mobile-detail-card"><h2>Timeline</h2><ol class="order-timeline">@foreach (var eventItem in Detail.Timeline.Reverse()) { <li><span class="timeline-dot"></span><div><strong>@eventItem.DisplayStatus</strong><time>@eventItem.CreatedAtUtc.ToLocalTime().ToString("MMM d · h:mm tt")</time><p>@eventItem.Note</p></div></li> }</ol></article></section> }
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private DriverOrderDetail? Detail;
+    private bool Loading = true;
+    protected override async Task OnParametersSetAsync() { Loading = true; var auth = await AuthenticationStateProvider.GetAuthenticationStateAsync(); if (Guid.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var driverId)) Detail = await Orders.GetAssignedOrderAsync(driverId, Id); Loading = false; }
+    [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+}

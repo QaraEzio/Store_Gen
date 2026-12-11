@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>GrocerySaaS.Application</AssemblyName><RootNamespace>GrocerySaaS.Application</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../GrocerySaaS.Domain/GrocerySaaS.Domain.csproj" /></ItemGroup>
+</Project>

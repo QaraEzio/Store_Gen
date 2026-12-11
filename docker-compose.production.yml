@@ -1,0 +1,147 @@
+name: grocery-saas
+# Use DATABASE_CONNECTION_STRING for your managed/live PostgreSQL. Optional bundled DB: add --profile local-db and set a non-sample password.
+services:
+  postgres:
+    profiles: [local-db]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-grocery_saas}
+      POSTGRES_USER: ${POSTGRES_USER:-grocery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-before-use}
+    volumes: [grocery_postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    networks: [backend]
+  traefik:
+    image: traefik:v3.3
+    restart: unless-stopped
+    command:
+      - --api.dashboard=false
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?Set ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.dnschallenge=true
+      - --certificatesresolvers.le.acme.dnschallenge.provider=cloudflare
+    environment:
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?Set restricted Cloudflare DNS token}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [edge]
+  api:
+    build: { context: ., dockerfile: src/GrocerySaaS.Api/Dockerfile }
+    restart: unless-stopped
+    environment: &appenv
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Database__ApplyMigrations: "false"
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:?Set DATABASE_CONNECTION_STRING from your PostgreSQL provider}
+      Tenant__RootDomain: ${ROOT_DOMAIN:?Set ROOT_DOMAIN}
+      Tenant__PlatformHost: admin.${ROOT_DOMAIN}
+      Seed__SuperAdmin__Email: ${SUPERADMIN_EMAIL:?Set SUPERADMIN_EMAIL}
+      Seed__SuperAdmin__Password: ${SUPERADMIN_PASSWORD:?Set a unique strong SUPERADMIN_PASSWORD}
+      Seed__SuperAdmin__DisplayName: ${SUPERADMIN_DISPLAY_NAME:-Platform Owner}
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:?Set STRIPE_SECRET_KEY}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:?Set STRIPE_WEBHOOK_SECRET}
+      DataProtection__KeysPath: /var/lib/grocery-saas/keys
+    volumes: [api_keys:/var/lib/grocery-saas/keys]
+    networks: [backend, edge]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=Host(`api.${ROOT_DOMAIN}`)
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.routers.api.tls.certresolver=le
+      - traefik.http.services.api.loadbalancer.server.port=8080
+  shopadmin:
+    build: { context: ., dockerfile: src/GrocerySaaS.ShopAdmin/Dockerfile }
+    restart: unless-stopped
+    environment:
+      <<: *appenv
+      DataProtection__KeysPath: /var/lib/grocery-saas/keys
+      Email__Smtp__Host: ${SMTP_HOST:?Set SMTP_HOST}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Security: ${SMTP_SECURITY:-StartTls}
+      Email__Smtp__Username: ${SMTP_USERNAME:?Set SMTP_USERNAME}
+      Email__Smtp__Password: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      Email__Smtp__FromAddress: ${SMTP_FROM:?Set SMTP_FROM}
+    volumes: [shop_keys:/var/lib/grocery-saas/keys, shop_uploads:/app/wwwroot/uploads]
+    networks: [backend, edge]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.shopadmin.rule=HostRegexp(`{tenant:[a-z0-9-]+}.${ROOT_DOMAIN}`)
+      - traefik.http.routers.shopadmin.entrypoints=websecure
+      - traefik.http.routers.shopadmin.tls.certresolver=le
+      - traefik.http.routers.shopadmin.tls.domains[0].main=${ROOT_DOMAIN}
+      - traefik.http.routers.shopadmin.tls.domains[0].sans=*.${ROOT_DOMAIN}
+      - traefik.http.services.shopadmin.loadbalancer.server.port=8080
+  storefront:
+    build: { context: ., dockerfile: src/GrocerySaaS.Storefront/Dockerfile }
+    restart: unless-stopped
+    environment:
+      <<: *appenv
+      Storefront__DemoMode: "false"
+      DataProtection__KeysPath: /var/lib/grocery-saas/keys
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY}
+      Email__Smtp__Host: ${SMTP_HOST}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Security: ${SMTP_SECURITY:-StartTls}
+      Email__Smtp__Username: ${SMTP_USERNAME}
+      Email__Smtp__Password: ${SMTP_PASSWORD}
+      Email__Smtp__FromAddress: ${SMTP_FROM}
+    volumes: [customer_keys:/var/lib/grocery-saas/keys, shop_uploads:/app/wwwroot/uploads:ro]
+    networks: [backend, edge]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.storefront.rule=Host(`${ROOT_DOMAIN}`)
+      - traefik.http.routers.storefront.entrypoints=websecure
+      - traefik.http.routers.storefront.tls.certresolver=le
+      - traefik.http.routers.storefront.tls.domains[0].main=${ROOT_DOMAIN}
+      - traefik.http.routers.storefront.tls.domains[0].sans=*.${ROOT_DOMAIN}
+      - traefik.http.services.storefront.loadbalancer.server.port=8080
+  superadmin:
+    build: { context: ., dockerfile: src/GrocerySaaS.SuperAdmin/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:?Set DATABASE_CONNECTION_STRING from your PostgreSQL provider}
+      Portal__PublicBaseUrl: https://admin.${ROOT_DOMAIN}
+      ShopAdmin__PublicBaseUrl: https://{subdomain}.${ROOT_DOMAIN}
+      Email__Smtp__Host: ${SMTP_HOST}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__Security: ${SMTP_SECURITY:-StartTls}
+      Email__Smtp__Username: ${SMTP_USERNAME}
+      Email__Smtp__Password: ${SMTP_PASSWORD}
+      Email__Smtp__FromAddress: ${SMTP_FROM}
+      DataProtection__KeysPath: /var/lib/grocery-saas/keys
+    volumes: [portal_keys:/var/lib/grocery-saas/keys, portal_uploads:/app/wwwroot/uploads/tenant-logos]
+    networks: [backend, edge]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.superadmin.rule=Host(`admin.${ROOT_DOMAIN}`)
+      - traefik.http.routers.superadmin.entrypoints=websecure
+      - traefik.http.routers.superadmin.tls.certresolver=le
+      - traefik.http.services.superadmin.loadbalancer.server.port=8080
+volumes:
+  grocery_postgres:
+  letsencrypt:
+  api_keys:
+  shop_keys:
+  customer_keys:
+  portal_keys:
+  shop_uploads:
+  portal_uploads:
+networks:
+  edge:
+  backend:
+    internal: true

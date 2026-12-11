@@ -1,0 +1,75 @@
+@page "/account/addresses"
+@attribute [Authorize(Roles = RoleNames.Customer)]
+@inject CustomerStorefrontService Store
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Your addresses</PageTitle>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Your account</span></div><span class="eyebrow">YOUR LITTLE CORNER</span><h1>Delivery addresses<span>.</span></h1><p>Save your favorite doorstep. We’ll bring the good stuff right to you.</p></section>
+<div class="account-nav"><a class="active" href="/account/addresses">Addresses</a><a href="/cart">Your bag</a></div>
+<section class="address-page">
+    <div class="address-list-heading"><div><span class="eyebrow">YOUR DOORSTEPS</span><h2>Saved addresses</h2></div><div class="address-header-actions"><a class="text-link signout-link" href="/account/logout">Sign out</a><button class="button button-outline" @onclick="NewAddress">＋ Add an address</button></div></div>
+    @if (Addresses.Count == 0 && !ShowForm) { <div class="empty-address"><span>⌂</span><h3>No saved addresses yet.</h3><p>Add a delivery address and make checkout that much easier.</p><button class="text-link" @onclick="NewAddress">Add your first address <b>→</b></button></div> }
+    <div class="address-grid">@foreach (var address in Addresses)
+    {
+        <article class="address-card"><div class="address-card-top"><span class="address-icon">⌂</span><div><span class="address-label">@address.Label</span>@if (address.IsDefault) { <span class="default-pill">DEFAULT</span> }</div><button class="address-menu" @onclick="() => EditAddress(address)" aria-label="Edit @address.Label address">···</button></div><b>@address.RecipientName</b><p>@address.AddressLine1@if (!string.IsNullOrWhiteSpace(address.AddressLine2)) { <br/>@address.AddressLine2 }<br/>@address.City@if (!string.IsNullOrWhiteSpace(address.Region)) { <span>, @address.Region</span>} @address.PostalCode<br/>@address.Country</p><small>@address.PhoneNumber · @address.DeliveryAreaName</small><div class="address-card-actions"><button @onclick="() => EditAddress(address)">Edit</button><button @onclick="() => DeleteAddressAsync(address.Id)">Remove</button></div></article>
+    }</div>
+
+    @if (ShowForm)
+    {
+        <div class="address-form-wrap"><div class="form-heading"><div><span class="eyebrow">A FEW DETAILS</span><h2>@(Draft.Id is null ? "Add a delivery address" : "Edit your address")</h2></div><button class="close-form" @onclick="CancelForm" aria-label="Close">×</button></div>
+            @if (Areas.Count == 0) { <div class="notice warning">This store has not configured delivery areas yet. Please check back soon.</div> }
+            <EditForm Model="Draft" OnValidSubmit="SaveAsync" class="address-form"><DataAnnotationsValidator/><ValidationSummary />
+                <label>Address label <InputText @bind-Value="Draft.Label" placeholder="Home, work…"/><ValidationMessage For="() => Draft.Label"/></label>
+                <div class="form-two"><label>Recipient name <InputText @bind-Value="Draft.RecipientName" autocomplete="name"/><ValidationMessage For="() => Draft.RecipientName"/></label><label>Phone number <InputText @bind-Value="Draft.PhoneNumber" type="tel" autocomplete="tel"/><ValidationMessage For="() => Draft.PhoneNumber"/></label></div>
+                <label>Street address <InputText @bind-Value="Draft.AddressLine1" autocomplete="address-line1"/><ValidationMessage For="() => Draft.AddressLine1"/></label>
+                <label>Apartment, suite, etc. <InputText @bind-Value="Draft.AddressLine2" autocomplete="address-line2"/></label>
+                <div class="form-three"><label>City <InputText @bind-Value="Draft.City" autocomplete="address-level2"/><ValidationMessage For="() => Draft.City"/></label><label>State / region <InputText @bind-Value="Draft.Region" autocomplete="address-level1"/></label><label>Postal code <InputText @bind-Value="Draft.PostalCode" autocomplete="postal-code"/></label></div>
+                <div class="form-two"><label>Country <InputText @bind-Value="Draft.Country" autocomplete="country-name"/><ValidationMessage For="() => Draft.Country"/></label><label>Delivery area<select @bind="Draft.DeliveryAreaId"><option value="">Choose your area</option>@foreach (var area in Areas) { <option value="@area.Id">@area.Name · @StorefrontFormatting.Money(area.DeliveryFee, Brand?.Currency)</option> }</select><ValidationMessage For="() => Draft.DeliveryAreaId"/></label></div>
+                <label class="check-line"><InputCheckbox @bind-Value="Draft.IsDefault"/> Make this my default address</label>
+                @if (!string.IsNullOrWhiteSpace(ErrorMessage)) { <div class="form-error">@ErrorMessage</div> }
+                <div class="form-actions"><button type="button" class="button button-outline" @onclick="CancelForm">Cancel</button><button type="submit" class="button button-primary" disabled="@(Areas.Count == 0 || Saving)">@(Saving ? "Saving…" : "Save address") <span>→</span></button></div>
+            </EditForm>
+        </div>
+    }
+</section>
+
+@code {
+    private Guid CustomerId;
+    private StorefrontBrand? Brand;
+    private List<CustomerAddressView> Addresses = [];
+    private IReadOnlyList<DeliveryAreaChoice> Areas = [];
+    private AddressDraft Draft = new();
+    private bool ShowForm;
+    private bool Saving;
+    private string? ErrorMessage;
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) CustomerId = id;
+        Brand = await Store.GetBrandAsync();
+        Areas = await Store.GetDeliveryAreasAsync();
+        await LoadAsync();
+    }
+    private async Task LoadAsync() => Addresses = (await Store.GetAddressesAsync(CustomerId)).ToList();
+    private void NewAddress() { Draft = new AddressDraft { Country = "United States", IsDefault = Addresses.Count == 0 }; ErrorMessage = null; ShowForm = true; }
+    private void EditAddress(CustomerAddressView address)
+    {
+        Draft = new AddressDraft { Id = address.Id, Label = address.Label, RecipientName = address.RecipientName, PhoneNumber = address.PhoneNumber,
+            AddressLine1 = address.AddressLine1, AddressLine2 = address.AddressLine2, City = address.City, Region = address.Region,
+            PostalCode = address.PostalCode, Country = address.Country, DeliveryAreaId = address.DeliveryAreaId, IsDefault = address.IsDefault };
+        ErrorMessage = null; ShowForm = true;
+    }
+    private async Task SaveAsync()
+    {
+        Saving = true; ErrorMessage = null;
+        try { await Store.SaveAddressAsync(CustomerId, Draft); await LoadAsync(); ShowForm = false; }
+        catch (Exception ex) { ErrorMessage = ex.Message; }
+        finally { Saving = false; }
+    }
+    private async Task DeleteAddressAsync(Guid id)
+    {
+        try { await Store.DeleteAddressAsync(CustomerId, id); await LoadAsync(); }
+        catch (Exception ex) { ErrorMessage = ex.Message; }
+    }
+    private void CancelForm() { ShowForm = false; ErrorMessage = null; }
+}

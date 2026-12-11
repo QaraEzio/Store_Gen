@@ -1,0 +1,53 @@
+@page "/categories/new"
+@page "/categories/{Id:guid}"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+@inject NavigationManager Nav
+<PageTitle>@(Id is null ? "New category" : "Edit category") · Shop admin</PageTitle>
+<div class="page-heading"><div><a class="back-link" href="/categories">← Categories</a><p class="eyebrow">CATALOG STRUCTURE</p><h1>@(Id is null ? "Create category" : "Edit category")</h1><p class="muted">Set the name, hierarchy, image and display order.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Busy) { <div class="panel loading-card">Loading category…</div> }
+else {
+<EditForm Model="Draft" OnValidSubmit="SaveAsync"><DataAnnotationsValidator />
+<div class="form-layout"><section class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">CATEGORY DETAILS</p><h2>Make it easy to browse</h2></div><span class="step-bubble">01</span></div>
+<div class="form-grid"><div class="span-2"><label class="label">Category name</label><InputText class="field" @bind-Value="Draft.Name" placeholder="e.g. Fresh produce" /><ValidationMessage For="() => Draft.Name" /></div>
+<div class="span-2"><label class="label">Description <span class="optional">Optional</span></label><InputTextArea class="field textarea" @bind-Value="Draft.Description" rows="3" placeholder="A short note to help shoppers understand this section" /><ValidationMessage For="() => Draft.Description" /></div>
+<div><label class="label">Parent category <span class="optional">Optional</span></label><InputSelect class="field" @bind-Value="Draft.ParentCategoryId"><option value="">Top-level category</option>@foreach (var parent in Parents) { <option value="@parent.Id">@parent.Name</option> }</InputSelect><small class="field-hint">Sub-categories are limited to one level.</small></div>
+<div><label class="label">Sort order</label><InputNumber class="field" @bind-Value="Draft.SortOrder" min="0" /><small class="field-hint">Lower numbers appear first.</small></div>
+<div class="span-2"><label class="label">Category image <span class="optional">PNG, JPEG or WebP · max 5 MB</span></label><label class="image-upload"><InputFile OnChange="SelectImage" accept="image/png,image/jpeg,image/webp" class="upload-control" /><span class="upload-icon">↑</span><span><strong>Choose a category image</strong><small>@(SelectedImage?.Name ?? "A square image works best")</small></span></label>@if (!string.IsNullOrWhiteSpace(CurrentImage)) { <img class="category-preview" src="@CurrentImage" alt="Current category image" /> }</div>
+<div class="span-2 toggle-row"><span><strong>Visible to staff</strong><small>Inactive categories stay saved but are excluded from new product selection.</small></span><InputCheckbox @bind-Value="Draft.IsActive" /></div></div>
+<div class="form-actions"><a class="btn btn-soft" href="/categories">Cancel</a><button class="btn btn-primary" type="submit" disabled="@Saving">@(Saving ? "Saving…" : "Save category")</button></div></section>
+<aside class="panel tips-panel"><p class="eyebrow">QUICK TIP</p><h2>Keep categories simple</h2><p class="muted">A clear hierarchy helps your team find products quickly. Start with broad sections like “Produce”, then add “Fruit” and “Vegetables” as sub-categories.</p><div class="category-preview-tree"><div>▦ &nbsp; Produce</div><div class="tree-child">↳ &nbsp; Fruit</div><div class="tree-child">↳ &nbsp; Vegetables</div></div><p class="tiny-note">Images are stored as generated, tenant-scoped file paths. SVG uploads are not allowed.</p></aside></div>
+</EditForm>
+}
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    private CategoryDraft Draft = new();
+    private List<CategoryRow> Parents = [];
+    private string? CurrentImage;
+    private IBrowserFile? SelectedImage;
+    private bool Busy = true;
+    private bool Saving;
+    private string? Error;
+    protected override async Task OnParametersSetAsync() {
+        Busy = true; Error = null;
+        try {
+            SelectedImage = null; CurrentImage = null;
+            var all = await Shop.GetCategoriesAsync();
+            Parents = all.Where(c => c.ParentCategoryId is null && c.Id != Id).ToList();
+            if (Id is Guid id) {
+                var item = all.SingleOrDefault(c => c.Id == id) ?? throw new KeyNotFoundException("Category not found.");
+                Draft = await Shop.GetCategoryDraftAsync(id);
+                CurrentImage = item.ImagePath;
+            } else Draft = new CategoryDraft();
+        } catch (Exception ex) { Error = ex.Message; }
+        finally { Busy = false; }
+    }
+    private void SelectImage(InputFileChangeEventArgs args) { SelectedImage = args.File; }
+    private async Task SaveAsync() {
+        Saving = true; Error = null;
+        try { await Shop.SaveCategoryAsync(Draft, SelectedImage); Nav.NavigateTo("/categories"); }
+        catch (Exception ex) { Error = ex.Message; }
+        finally { Saving = false; }
+    }
+}

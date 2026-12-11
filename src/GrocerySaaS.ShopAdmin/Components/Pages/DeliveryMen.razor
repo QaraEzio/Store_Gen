@@ -1,0 +1,26 @@
+@page "/delivery-men"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject StoreManagementService Management
+@inject ShopAdminService Shop
+@inject NavigationManager Nav
+<PageTitle>Delivery team · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">PEOPLE & OPERATIONS</p><h1>Delivery team</h1><p class="muted">Create and maintain delivery profiles for this store.</p></div>@if (AtCapacity) { <button class="btn btn-primary" disabled>＋ Add delivery profile</button> } else { <a class="btn btn-primary" href="/delivery-men/new">＋ Add delivery profile</a> }</div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (AtCapacity) { <div class="alert alert-warn"><strong>Delivery plan limit reached.</strong> @ActiveCount / @MaxDeliveryMen active profiles. Deactivate a profile or ask the platform administrator to change your plan.</div> }
+<div class="metric-grid inventory-metrics"><article class="metric-card"><div class="metric-icon icon-green">♙</div><div class="metric-label">Active delivery men</div><strong>@ActiveCount <small>/ @MaxDeliveryMen</small></strong><div class="metric-foot"><span>According to the current store plan</span></div></article><article class="metric-card"><div class="metric-icon icon-slate">◷</div><div class="metric-label">Inactive profiles</div><strong>@Rows.Count(r => !r.IsActive)</strong><div class="metric-foot"><span>Saved profiles not using a plan seat</span></div></article><article class="metric-card"><div class="metric-icon icon-amber">⌖</div><div class="metric-label">Delivery areas</div><strong>@AreaCount</strong><div class="metric-foot"><a href="/delivery-areas">Manage coverage →</a></div></article></div>
+<section class="panel table-panel"><div class="table-toolbar"><div><strong>Delivery profiles</strong><span class="muted"> · @Rows.Count profile(s)</span></div><span class="muted">Only active profiles use delivery-plan seats</span></div>
+@if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">♙</div><h2>No delivery profiles yet</h2><p>Add a profile with a name, email, phone and optional delivery area. Profiles do not receive a password or temporary secret from this screen.</p><a class="btn btn-primary" href="/delivery-men/new">Add your first profile</a></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Team member</th><th>Phone</th><th>Assigned area</th><th>Status</th><th>Added</th><th></th></tr></thead><tbody>@foreach (var row in Rows) { <tr><td><div class="person-cell"><span class="person-avatar">@Initial(row.DisplayName)</span><span><strong>@row.DisplayName</strong><small>@row.Email</small></span></div></td><td>@(row.PhoneNumber ?? "—")</td><td>@(row.DeliveryAreaName ?? "Unassigned")</td><td><span class="badge @(row.IsActive ? "badge-green" : "badge-muted")">@(row.IsActive ? "Active" : "Inactive")</span></td><td>@row.CreatedAtUtc.ToLocalTime().ToString("MMM d, yyyy")</td><td class="actions"><a class="table-action" href="/delivery-men/@row.Id">Edit</a><button class="table-action @(row.IsActive ? "danger-text" : "")" @onclick="() => ToggleAsync(row)">@(row.IsActive ? "Deactivate" : "Activate")</button></td></tr> }</tbody></table></div> }
+</section>
+<div class="notice-card"><span>ⓘ</span><p><strong>Account security</strong> &nbsp; Delivery profiles are identity records without passwords. Do not share temporary passwords; credentials should be provisioned through the dedicated delivery onboarding flow.</p></div>
+@code {
+    private List<DeliveryManRow> Rows = [];
+    private int MaxDeliveryMen, AreaCount;
+    private string? Error;
+    private int ActiveCount => Rows.Count(r => r.IsActive);
+    private bool AtCapacity => ActiveCount >= MaxDeliveryMen;
+    protected override async Task OnInitializedAsync() { await LoadAsync(); }
+    private async Task LoadAsync() { var theme = await Shop.GetThemeAsync(); MaxDeliveryMen = theme.MaxDeliveryMen; Rows = (await Management.GetDeliveryMenAsync()).ToList(); AreaCount = (await Management.GetDeliveryAreasAsync()).Count; }
+    private async Task ToggleAsync(DeliveryManRow row) { Error = null; try { await Management.SetDeliveryManActiveAsync(row.Id, !row.IsActive); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } }
+    private static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "D" : name.Trim()[0].ToString().ToUpperInvariant();
+}

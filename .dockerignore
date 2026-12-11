@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/wwwroot/uploads/
+**/.keys/
+.git/
+.env
+.vs/
+.vscode/

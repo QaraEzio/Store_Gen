@@ -1,0 +1,92 @@
+@page "/cart"
+@attribute [AllowAnonymous]
+@inject CustomerStorefrontService Store
+@inject AuthenticationStateProvider AuthStateProvider
+@inject StorefrontUiState UiState
+@inject NavigationManager Navigation
+
+<PageTitle>Your bag</PageTitle>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Your bag</span></div><span class="eyebrow">A GOOD THING IN PROGRESS</span><h1>Your bag<span>.</span></h1><p>A few good things for your table.</p></section>
+
+@if (Loading)
+{
+    <div class="loading-state"><span class="loading-dot"></span> Gathering your good things…</div>
+}
+else if (Basket.Items.Count == 0)
+{
+    <section class="empty-state cart-empty"><div class="empty-bag">♧</div><h2>Your bag's feeling a little light.</h2><p>There's plenty of good stuff waiting in the market.</p><a href="/shop" class="button button-primary">Fill your bag <span>↗</span></a></section>
+}
+else
+{
+    <section class="cart-layout">
+        <div class="cart-lines"><div class="cart-lines-head"><span>YOUR PICKS <b>@Basket.ItemCount</b></span><a href="/shop" class="text-link">Keep browsing <span>→</span></a></div>
+            @foreach (var item in Basket.Items)
+            {
+                <article class="cart-line">
+                    <a href="/product/@item.ProductId" class="cart-line-photo">@if (!string.IsNullOrWhiteSpace(item.ImagePath)) { <img src="@item.ImagePath" alt="@item.ProductName" loading="lazy" /> } else { <span>🥬</span> }</a>
+                    <div class="cart-line-info"><a href="/product/@item.ProductId" class="cart-product-name">@item.ProductName</a><small>Per @item.Unit</small><span class="cart-line-price">@StorefrontFormatting.Money(item.UnitPrice, Brand?.Currency) each</span>@if (item.Quantity > item.StockQuantity) { <span class="stock-warning">Only @item.StockQuantity in stock</span> }</div>
+                    <div class="cart-quantity"><button @onclick="() => ChangeQuantityAsync(item, item.Quantity - 1)" aria-label="Decrease @item.ProductName">−</button><span>@item.Quantity</span><button @onclick="() => ChangeQuantityAsync(item, item.Quantity + 1)" aria-label="Increase @item.ProductName" disabled="@(item.Quantity >= item.StockQuantity)">+</button></div>
+                    <strong class="cart-line-total">@StorefrontFormatting.Money(item.LineTotal, Brand?.Currency)</strong>
+                    <button class="remove-link" @onclick="() => RemoveAsync(item.ProductId)" aria-label="Remove @item.ProductName">×</button>
+                </article>
+            }
+            <div class="cart-reassurance"><span>✳</span><span><b>Good things come to those who shop local.</b><small>Your order supports the growers and makers we love.</small></span></div>
+        </div>
+        <aside class="order-summary"><span class="eyebrow">A LITTLE CHECK-IN</span><h2>Order summary</h2><div class="summary-row"><span>Items (@Basket.ItemCount)</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div><div class="summary-row"><span>Delivery</span><span class="muted">Calculated at checkout</span></div><div class="summary-total"><span>Subtotal</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div>
+            @if (CustomerId is null)
+            { <button class="button button-primary full-button" @onclick="SignInToCheckout">Sign in to checkout <span>→</span></button><p class="summary-small">Your bag will be here when you return.</p> }
+            else { <a class="button button-primary full-button" href="/checkout">Continue to checkout <span>→</span></a> }
+            <div class="payment-note"><span>▱</span><span>Pay simply and safely with<br/><b>Cash on delivery</b></span></div>
+        </aside>
+    </section>
+}
+@if (!string.IsNullOrWhiteSpace(ErrorMessage)) { <div class="toast-message" role="status">@ErrorMessage<button @onclick="() => ErrorMessage = null">×</button></div> }
+
+@code {
+    [SupplyParameterFromQuery(Name = "items")] public string? GuestItems { get; set; }
+    private StorefrontBrand? Brand;
+    private ShoppingCart Basket = ShoppingCart.Empty;
+    private Guid? CustomerId;
+    private string? ErrorMessage;
+    private bool Loading = true;
+    private bool _merged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Brand = await Store.GetBrandAsync();
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        CustomerId = Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) && user.IsInRole(RoleNames.Customer) ? id : null;
+        if (CustomerId is Guid customerId && !string.IsNullOrWhiteSpace(GuestItems) && !_merged)
+        {
+            _merged = true;
+            foreach (var pair in GuestItems.Split(',', StringSplitOptions.RemoveEmptyEntries).Take(30))
+            {
+                var parts = pair.Split(':', 2);
+                if (parts.Length == 2 && Guid.TryParse(parts[0], out var productId) && int.TryParse(parts[1], out var qty) && qty is > 0 and <= 99)
+                {
+                    try { await Store.AddToCartAsync(customerId, productId, qty); } catch (Exception) { }
+                }
+            }
+            Navigation.NavigateTo("/cart", replace: true);
+        }
+        Basket = await Store.GetCartAsync(CustomerId);
+        Loading = false;
+    }
+
+    private async Task ChangeQuantityAsync(CartLine item, int quantity)
+    {
+        try { Basket = await Store.SetCartQuantityAsync(CustomerId, item.ProductId, quantity); UiState.NotifyCartChanged(); ErrorMessage = null; }
+        catch (Exception ex) { ErrorMessage = ex.Message; }
+    }
+    private async Task RemoveAsync(Guid id)
+    {
+        Basket = await Store.RemoveFromCartAsync(CustomerId, id);
+        UiState.NotifyCartChanged();
+    }
+    private void SignInToCheckout()
+    {
+        var pairs = string.Join(',', Basket.Items.Select(i => $"{i.ProductId}:{i.Quantity}"));
+        var returnUrl = "/cart?items=" + Uri.EscapeDataString(pairs);
+        Navigation.NavigateTo($"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

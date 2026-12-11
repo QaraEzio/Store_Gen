@@ -1,0 +1,9 @@
+@page "/delivery/login"
+@model GrocerySaaS.Storefront.Pages.Account.DeliveryLoginModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Delivery team sign in";
+}
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Delivery sign in · @Model.StoreName</title><link rel="stylesheet" href="/app.css"/></head>
+<body><main class="auth-shell"><a class="auth-brand" href="/">@Model.StoreName</a><section class="auth-card"><span class="eyebrow">DELIVERY TEAM</span><h1>Your next stop.</h1><p class="muted">Sign in with the delivery account provided by your store.</p>
+<form method="post" class="stack-form"><input type="hidden" asp-for="ReturnUrl"/><div asp-validation-summary="ModelOnly" class="form-error"></div><label asp-for="Input.Email">Work email</label><input asp-for="Input.Email" type="email" autocomplete="username" placeholder="driver@example.com"/><span asp-validation-for="Input.Email" class="field-error"></span><label asp-for="Input.Password">Password</label><input asp-for="Input.Password" type="password" autocomplete="current-password" placeholder="Your password"/><span asp-validation-for="Input.Password" class="field-error"></span><label class="remember-line"><input asp-for="Input.RememberMe"/> Keep me signed in</label><button class="button button-primary" type="submit">Open delivery workspace <span>→</span></button></form><a class="back-link" href="/">← Back to the market</a></section></main></body></html>

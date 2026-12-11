@@ -1,0 +1,60 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject CustomerStorefrontService Store
+@inject StorefrontUiState UiState
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<div class="store-shell" style="--brand:@(Brand?.PrimaryColor ?? "#245c45");--brand-soft:@(Brand?.SecondaryColor ?? "#e5b86a")">
+    <div class="announcement"><span>✦</span> A little closer to good food. <a href="/shop">Shop seasonal picks <b>→</b></a></div>
+    <header class="site-header">
+        <a href="/" class="wordmark" aria-label="@(Brand?.Name ?? "Market") home">
+            @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath)) { <img src="@Brand.LogoPath" alt="" class="brand-logo" /> }
+            else { <span class="brand-spark">✳</span> }
+            <span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">@if (DriverSignedIn) { <a href="/delivery">My deliveries</a> } else { <a href="/shop">Shop</a><a href="/shop#departments">Departments</a><a href="/#our-story">Our story</a> }</nav>
+        <div class="header-actions">
+            @if (DriverSignedIn) { <a class="icon-link account-link" href="/delivery"><span class="person-icon">⌖</span><span class="action-label">Delivery workspace</span></a> }
+            else { <a class="icon-link account-link" href="@(SignedIn ? "/account/addresses" : SignInHref)" aria-label="Your account"><span class="person-icon">♙</span><span class="action-label">@(SignedIn ? "Account" : "Sign in")</span></a><a class="bag-link" href="/cart" aria-label="Shopping bag, @CartCount items"><span class="bag-icon">♧</span><span class="action-label">Bag</span><b class="bag-count">@CartCount</b></a> }
+        </div>
+    </header>
+    <main>@Body</main>
+    <footer class="site-footer">
+        <div class="footer-top"><a href="/" class="wordmark footer-mark"><span class="brand-spark">✳</span><span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span></a><p>Good food, grown close.<br/>A better kind of everyday.</p><a href="/shop" class="footer-cta">Fill your basket <span>↗</span></a></div>
+        <div class="footer-bottom"><span>© @DateTime.Now.Year @(Brand?.Name ?? "Your Market")</span><span>Thoughtfully sourced. Happily delivered.</span><a href="mailto:@(Brand?.ContactPhone ?? "hello@example.com")">Questions? Get in touch</a></div>
+    </footer>
+</div>
+
+@code {
+    private StorefrontBrand? Brand;
+    private int CartCount;
+    private bool SignedIn;
+    private bool DriverSignedIn;
+    private ShoppingCart Basket = ShoppingCart.Empty;
+    private string SignInHref => Basket.Items.Count == 0 ? "/account/login" :
+        $"/account/login?returnUrl={Uri.EscapeDataString("/cart?items=" + string.Join(',', Basket.Items.Select(i => $"{i.ProductId}:{i.Quantity}")))}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { Brand = await Store.GetBrandAsync(); } catch (Exception) { }
+        await RefreshCartAsync();
+        UiState.CartChanged += OnCartChanged;
+    }
+
+    private async Task RefreshCartAsync()
+    {
+        var principal = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        SignedIn = principal.Identity?.IsAuthenticated == true && principal.IsInRole(RoleNames.Customer);
+        DriverSignedIn = principal.Identity?.IsAuthenticated == true && principal.IsInRole(RoleNames.DeliveryMan);
+        Guid? userId = Guid.TryParse(principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var parsed) ? parsed : null;
+        try { Basket = await Store.GetCartAsync(userId); CartCount = Basket.ItemCount; } catch (Exception) { Basket = ShoppingCart.Empty; CartCount = 0; }
+    }
+
+    private async void OnCartChanged()
+    {
+        await InvokeAsync(async () => { await RefreshCartAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose() => UiState.CartChanged -= OnCartChanged;
+}

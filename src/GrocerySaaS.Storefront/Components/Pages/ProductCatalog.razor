@@ -1,0 +1,62 @@
+@page "/shop"
+@page "/category/{CategoryId:guid}"
+@inject CustomerStorefrontService Store
+@inject NavigationManager Navigation
+
+<PageTitle>@(CurrentCategory?.Name ?? "Shop the market")</PageTitle>
+
+<section class="catalog-head"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "The market")</span></div><span class="eyebrow">A LITTLE SOMETHING FOR EVERY TABLE</span><h1>@(CurrentCategory?.Name ?? "Shop the market")<em>.</em></h1><p>Good ingredients, everyday favorites, and the little things that make a meal.</p></section>
+
+<div class="catalog-shell">
+    <aside class="catalog-sidebar"><span class="eyebrow">DEPARTMENTS</span><a class="side-category @(CategoryId is null ? "selected" : "")" href="/shop">Everything <span>→</span></a>@foreach (var category in Categories) { <a class="side-category @(CategoryId == category.Id ? "selected" : "")" href="/category/@category.Id">@category.Name <span>@category.ProductCount</span></a> }
+        <div class="filter-block"><span class="eyebrow">PRICE RANGE</span><label>From <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MinPrice" /></span></label><label>To <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MaxPrice" /></span></label><button class="text-link filter-apply" @onclick="LoadProductsAsync">Apply <span>→</span></button></div>
+    </aside>
+    <div class="catalog-main">
+        <div class="catalog-toolbar"><div class="search-box"><span>⌕</span><input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Find something good…" aria-label="Search products"/><button aria-label="Search" @onclick="LoadProductsAsync">↗</button></div><label class="sort-control"><span>Sort by</span><select @bind="Sort" @bind:after="LoadProductsAsync"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label></div>
+        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "good thing" : "good things") to choose from</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
+        @if (Products.Count > 0) { <div class="product-grid">@foreach (var product in Products) { <ProductCard Product="product" Currency="@CurrencyCode" /> }</div> }
+        else { <div class="empty-state"><span>☼</span><h2>No good things found just yet.</h2><p>Try a different search or browse another department.</p><a href="/shop" class="button button-primary">See everything</a></div> }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? CategoryId { get; set; }
+    [SupplyParameterFromQuery(Name = "q")] public string? QuerySearch { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? QuerySort { get; set; }
+    [SupplyParameterFromQuery(Name = "min")] public decimal? QueryMin { get; set; }
+    [SupplyParameterFromQuery(Name = "max")] public decimal? QueryMax { get; set; }
+    private StorefrontBrand? Brand;
+    private IReadOnlyList<StoreCategory> Categories = [];
+    private IReadOnlyList<StoreProduct> Products = [];
+    private StoreCategory? CurrentCategory;
+    private string SearchText = "";
+    private string Sort = "featured";
+    private decimal? MinPrice;
+    private decimal? MaxPrice;
+    private CancellationTokenSource? _searchDelay;
+    private string CurrencyCode => Brand?.Currency ?? "USD";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Brand = await Store.GetBrandAsync();
+        Categories = await Store.GetCatalogCategoriesAsync();
+        CurrentCategory = CategoryId is Guid categoryId ? Categories.SingleOrDefault(c => c.Id == categoryId) : null;
+        SearchText = QuerySearch ?? "";
+        Sort = QuerySort is "newest" or "price-low" or "price-high" or "name" ? QuerySort : "featured";
+        MinPrice = QueryMin;
+        MaxPrice = QueryMax;
+        await LoadProductsAsync();
+    }
+
+    private async Task SearchChangedAsync()
+    {
+        _searchDelay?.Cancel();
+        _searchDelay?.Dispose();
+        _searchDelay = new CancellationTokenSource();
+        try { await Task.Delay(250, _searchDelay.Token); await LoadProductsAsync(); }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task LoadProductsAsync() => Products = await Store.GetProductsAsync(SearchText, CategoryId, MinPrice, MaxPrice, Sort);
+    private async Task ClearSearchAsync() { SearchText = ""; await LoadProductsAsync(); }
+}

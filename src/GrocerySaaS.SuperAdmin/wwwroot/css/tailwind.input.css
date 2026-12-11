@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+  body { @apply bg-slate-50 text-slate-900 antialiased; }
+  input, select, textarea { @apply outline-none; }
+}
+
+@layer components {
+  .field { @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm shadow-sm transition focus:border-forest-600 focus:ring-4 focus:ring-forest-100; }
+  .label { @apply mb-1.5 block text-sm font-semibold text-slate-700; }
+  .btn-primary { @apply inline-flex items-center justify-center rounded-xl bg-forest-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-forest-900 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50; }
+  .panel { @apply rounded-2xl border border-slate-200/80 bg-white shadow-panel; }
+  .nav-link { @apply flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 lg:text-sm; }
+  .nav-link.active { @apply bg-forest-50 text-forest-800; }
+  .nav-icon { @apply grid h-7 w-7 place-items-center rounded-lg bg-slate-100 text-sm text-slate-500; }
+  .nav-link.active .nav-icon { @apply bg-white text-forest-700 shadow-sm; }
+}

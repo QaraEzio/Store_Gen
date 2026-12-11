@@ -1,0 +1,22 @@
+@page "/orders"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject OrderWorkflowService Workflow
+
+<PageTitle>Orders · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">FULFILLMENT</p><h1>Orders</h1><p class="muted">Confirm, prepare, assign and track every order in this store.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+<section class="panel table-panel"><div class="table-toolbar filter-toolbar"><div><strong>Store orders</strong><span class="muted"> · @Rows.Count</span></div><div class="toolbar-filters"><select class="field" @bind="Status" @bind:after="LoadAsync"><option value="">All statuses</option>@foreach (var status in CustomerOrderStatuses.All.OrderBy(s => s)) { <option value="@status">@CustomerOrderStatuses.Display(status)</option> }</select><input class="field" placeholder="Search order, customer or email…" @bind="Search" @bind:event="oninput" @bind:after="LoadAsync" /></div></div>
+@if (Loading) { <div class="loading-card">Loading orders…</div> }
+else if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">▤</div><h2>No orders found</h2><p>New customer orders will appear here.</p></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Status</th><th>Delivery person</th><th>Total</th><th>Placed</th><th></th></tr></thead><tbody>@foreach (var order in Rows) { <tr><td><strong>@order.OrderNumber</strong><small class="table-subline">@order.DeliveryAreaName</small></td><td>@order.CustomerName<small class="table-subline">@order.CustomerEmail</small></td><td>@order.ItemCount</td><td><span class="badge @Badge(order.Status)">@CustomerOrderStatuses.Display(order.Status)</span></td><td>@(order.DeliveryManName ?? "Unassigned")</td><td><strong>@Money(order.Total)</strong></td><td>@order.CreatedAtUtc.ToLocalTime().ToString("MMM d · h:mm tt")</td><td><a class="table-action" href="/orders/@order.Id">View order →</a></td></tr> }</tbody></table></div> }
+</section>
+@code {
+    private List<OrderAdminRow> Rows = [];
+    private string Status = "", Search = "";
+    private string? Error;
+    private bool Loading = true;
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private async Task LoadAsync() { Loading = true; Error = null; try { Rows = (await Workflow.GetAdminOrdersAsync(Status, Search)).ToList(); } catch (Exception ex) { Error = ex.Message; } finally { Loading = false; } }
+    private string Money(decimal amount) => $"{amount:N2}";
+    private static string Badge(string status) => status switch { CustomerOrderStatuses.Delivered => "badge-green", CustomerOrderStatuses.Cancelled or CustomerOrderStatuses.Failed => "badge-muted", CustomerOrderStatuses.Pending => "badge-amber", _ => "badge-blue" };
+}

@@ -1,0 +1,43 @@
+@page "/auth/login"
+@model LoginModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Sign in · MarketPilot";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="min-h-screen bg-slate-50">
+    <main class="grid min-h-screen lg:grid-cols-[1.1fr_.9fr]">
+        <section class="relative hidden overflow-hidden bg-forest-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+            <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full border border-white/10"></div><div class="absolute -right-8 -top-8 h-64 w-64 rounded-full border border-white/10"></div>
+            <a href="/" class="relative flex items-center gap-3"><span class="grid h-11 w-11 place-items-center rounded-2xl bg-white/10 text-xl">▤</span><span class="text-lg font-extrabold">Market<span class="text-emerald-300">Pilot</span></span></a>
+            <div class="relative max-w-xl"><p class="text-xs font-bold uppercase tracking-[.24em] text-emerald-300">Your platform, in one place</p><h1 class="mt-5 text-5xl font-extrabold leading-[1.08] tracking-tight">A better way to grow local grocery stores.</h1><p class="mt-5 max-w-md text-base leading-7 text-emerald-50/75">Manage each tenant, plan and shopkeeper invitation with a clear view of your whole platform.</p></div>
+            <p class="relative text-xs text-emerald-100/50">Secure platform administration · MarketPilot</p>
+        </section>
+        <section class="flex items-center justify-center px-5 py-12 sm:px-10">
+            <div class="w-full max-w-md">
+                <div class="mb-9 flex items-center gap-3 lg:hidden"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-forest-700 text-white">▤</span><span class="font-extrabold">Market<span class="text-forest-700">Pilot</span></span></div>
+                <p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Platform access</p>
+                <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Welcome back</h2>
+                <p class="mt-2 text-sm text-slate-500">Sign in with your Super Admin account.</p>
+                @if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) { <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">@Model.StatusMessage</div> }
+                <form method="post" class="mt-7 space-y-5">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"></div>
+                    <div><label asp-for="Input.Email" class="label">Email address</label><input asp-for="Input.Email" class="field" type="email" autocomplete="username" placeholder="admin@yourbrand.com" autofocus /><span asp-validation-for="Input.Email" class="mt-1 block text-xs text-red-600"></span></div>
+                    <div><div class="flex items-center justify-between"><label asp-for="Input.Password" class="label">Password</label></div><input asp-for="Input.Password" class="field" type="password" autocomplete="current-password" placeholder="Enter your password" /><span asp-validation-for="Input.Password" class="mt-1 block text-xs text-red-600"></span></div>
+                    <label class="flex items-center gap-2 text-sm text-slate-600"><input asp-for="Input.RememberMe" class="h-4 w-4 rounded border-slate-300 text-forest-700 focus:ring-forest-600" /> Keep me signed in</label>
+                    <button type="submit" class="btn-primary w-full py-3">Sign in securely <span class="ml-2">→</span></button>
+                </form>
+                <p class="mt-7 text-center text-xs leading-5 text-slate-400">Access is limited to platform Super Admin accounts. Shopkeeper accounts use their store admin portal.</p>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

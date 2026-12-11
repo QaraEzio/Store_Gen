@@ -1,0 +1,6 @@
+<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold @(Enabled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-400")"><span>@(Enabled ? "✓" : "–")</span>@Text</span>
+
+@code {
+    [Parameter] public bool Enabled { get; set; }
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+}

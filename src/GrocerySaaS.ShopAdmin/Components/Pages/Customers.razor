@@ -1,0 +1,29 @@
+@page "/customers"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject StoreManagementService Management
+@inject ShopAdminService Shop
+<PageTitle>Customers · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">CUSTOMER DIRECTORY</p><h1>Customers</h1><p class="muted">Review customer details, order history and account status.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+<section class="panel table-panel"><div class="table-toolbar filter-toolbar"><div><strong>Customer accounts</strong><span class="muted"> · @Rows.Count</span></div><div class="search-box customer-search"><span>⌕</span><input class="field" placeholder="Search name, email or phone…" @bind="Search" @bind:event="oninput" @bind:after="LoadAsync" /></div></div>
+@if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">♧</div><h2>@(string.IsNullOrWhiteSpace(Search) ? "No customer accounts yet" : "No customers found")</h2><p>@(string.IsNullOrWhiteSpace(Search) ? "Customer accounts appear here as shoppers register and place orders." : "Try another name, email or phone search.")</p></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Customer</th><th>Orders</th><th>Lifetime spend</th><th>Last order</th><th>Status</th><th></th></tr></thead><tbody>@foreach (var customer in Rows) { <tr><td><div class="person-cell"><span class="person-avatar">@Initial(customer.DisplayName)</span><span><strong>@customer.DisplayName</strong><small>@customer.Email · @(customer.PhoneNumber ?? "No phone")</small></span></div></td><td><span class="count-pill">@customer.OrderCount</span></td><td><strong>@Money(customer.LifetimeValue)</strong></td><td>@(customer.LatestOrderAtUtc?.ToLocalTime().ToString("MMM d, yyyy") ?? "—")</td><td><span class="badge @(customer.IsActive ? "badge-green" : "badge-muted")">@(customer.IsActive ? "Active" : "Blocked")</span></td><td class="actions"><button class="table-action" @onclick="() => ShowHistoryAsync(customer)">Order history</button><button class="table-action @(customer.IsActive ? "danger-text" : "")" @onclick="() => ToggleCustomerAsync(customer)">@(customer.IsActive ? "Block" : "Unblock")</button></td></tr> }</tbody></table></div> }
+</section>
+@if (SelectedCustomer is not null) { <div class="confirm-shade"><section class="confirm-card customer-history-card"><button class="modal-close" @onclick="CloseHistory" aria-label="Close">×</button><p class="eyebrow">ORDER HISTORY</p><h2>@SelectedCustomer.DisplayName</h2><p class="muted">@SelectedCustomer.Email · @SelectedCustomer.OrderCount order(s) · @Money(SelectedCustomer.LifetimeValue) total</p>
+@if (HistoryLoading) { <div class="loading-card">Loading history…</div> } else if (History.Count == 0) { <div class="inline-empty">No orders have been recorded for this customer.</div> } else { <div class="history-list">@foreach (var order in History) { <article class="history-order"><div class="history-order-top"><strong>@order.OrderNumber</strong><span class="badge badge-muted">@order.Status</span></div><div class="history-details"><span>@order.CreatedAtUtc.ToLocalTime().ToString("MMM d, yyyy · h:mm tt")</span><span>@order.ItemCount item(s)</span><span>@(order.DeliveryAreaName ?? "Area not recorded")</span></div><div class="history-totals"><span>Subtotal @Money(order.Subtotal) · Delivery @Money(order.DeliveryFee)</span><strong>@Money(order.Total)</strong></div></article> }</div> }
+<div class="form-actions"><button class="btn btn-soft" @onclick="CloseHistory">Close history</button></div></section></div> }
+@code {
+    private List<CustomerRow> Rows = [];
+    private List<CustomerOrderRow> History = [];
+    private CustomerRow? SelectedCustomer;
+    private string Search = "", Currency = "USD";
+    private string? Error;
+    private bool HistoryLoading;
+    protected override async Task OnInitializedAsync() { Currency = (await Shop.GetThemeAsync()).Currency; await LoadAsync(); }
+    private async Task LoadAsync() { Error = null; try { Rows = (await Management.GetCustomersAsync(Search)).ToList(); } catch (Exception ex) { Error = ex.Message; } }
+    private async Task ShowHistoryAsync(CustomerRow customer) { SelectedCustomer = customer; HistoryLoading = true; History = []; try { History = (await Management.GetCustomerOrderHistoryAsync(customer.Id)).ToList(); } catch (Exception ex) { Error = ex.Message; SelectedCustomer = null; } finally { HistoryLoading = false; } }
+    private void CloseHistory() { SelectedCustomer = null; History = []; }
+    private async Task ToggleCustomerAsync(CustomerRow customer) { Error = null; try { await Management.SetCustomerBlockedAsync(customer.Id, customer.IsActive); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } }
+    private string Money(decimal value) => $"{value:N2} {Currency}";
+    private static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "C" : name.Trim()[0].ToString().ToUpperInvariant();
+}

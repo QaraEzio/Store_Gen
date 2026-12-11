@@ -1,0 +1,176 @@
+@page "/stores/new"
+@page "/stores/{StoreId:guid}/edit"
+@attribute [Authorize(Policy = "PlatformSuperAdmin")]
+@inject StoreService StoresService
+@inject PlanService PlansService
+@inject InvitationAdminService Invitations
+@inject LogoStorage LogoStorage
+@inject NavigationManager Navigation
+
+<PageTitle>@(_editing ? "Edit store" : "Create store") · MarketPilot</PageTitle>
+<div class="flex items-center gap-2 text-xs font-semibold text-slate-400"><a href="/stores" class="hover:text-forest-700">Stores</a><span>/</span><span class="text-slate-700">@(_editing ? "Edit store" : "New store")</span></div>
+<div class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div><p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Store setup</p><h1 class="mt-2 text-3xl font-extrabold tracking-tight">@(_editing ? "Edit store details" : "Create a store")</h1><p class="mt-2 text-sm text-slate-500">Configure the shop identity, subscription and storefront branding.</p></div>
+    <a href="/stores" class="btn-secondary">← Back to stores</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">@_error</div>
+}
+@if (_savedId is Guid savedId)
+{
+    <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        The store was created, but the invitation email could not be delivered. The invitation record is saved; use the invitation page to resend it.
+        <a class="ml-2 font-bold underline" href="/stores/@savedId/invitations">Manage this invitation →</a>
+    </div>
+}
+
+@if (_loading)
+{
+    <div class="panel mt-7 h-96 animate-pulse bg-slate-100"></div>
+}
+else
+{
+    <EditForm Model="_model" OnValidSubmit="SaveAsync" class="mt-7 grid gap-6 xl:grid-cols-[1.4fr_.8fr]">
+        <DataAnnotationsValidator />
+        <section class="panel p-5 sm:p-7">
+            <div class="flex items-start gap-3 border-b border-slate-100 pb-5"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-forest-50 text-forest-700">▤</span><div><h2 class="font-bold">Store identity</h2><p class="mt-1 text-xs text-slate-500">Name, public address and subscription plan.</p></div></div>
+            <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                <div class="sm:col-span-2"><label class="label" for="store-name">Shop name</label><InputText id="store-name" class="field" @bind-Value="_model.Name" placeholder="Ramu Fresh Market" /><ValidationMessage For="@(() => _model.Name)" class="mt-1 block text-xs text-red-600" /></div>
+                <div>
+                    <label class="label" for="store-subdomain">Subdomain</label>
+                    <div class="flex overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm focus-within:border-forest-600 focus-within:ring-4 focus-within:ring-forest-100"><InputText id="store-subdomain" class="min-w-0 flex-1 border-0 bg-transparent px-3.5 py-2.5 text-sm outline-none" @bind-Value="_model.Subdomain" placeholder="ramustore" /><span class="flex items-center border-l border-slate-100 bg-slate-50 px-3 text-xs text-slate-500">.yourbrand.com</span></div>
+                    <ValidationMessage For="@(() => _model.Subdomain)" class="mt-1 block text-xs text-red-600" />
+                    <div class="mt-2 flex items-center gap-2"><button type="button" class="text-xs font-bold text-forest-700 hover:underline" @onclick="CheckSubdomainAsync" disabled="@_checkingSubdomain">@(_checkingSubdomain ? "Checking…" : "Check availability")</button><span class="text-xs @(_subdomainAvailable == true ? "text-emerald-700" : _subdomainAvailable == false ? "text-red-600" : "text-slate-400")">@_subdomainMessage</span></div>
+                </div>
+                <div><label class="label" for="plan">Subscription plan</label><InputSelect id="plan" class="field" @bind-Value="_model.PlanId">@foreach (var plan in _plans) { <option value="@plan.Id">@plan.Name · @plan.MaxProducts products</option> }</InputSelect><ValidationMessage For="@(() => _model.PlanId)" class="mt-1 block text-xs text-red-600" /></div>
+                <div><label class="label" for="currency">Store currency</label><InputSelect id="currency" class="field" @bind-Value="_model.Currency"><option value="USD">USD · US Dollar</option><option value="EUR">EUR · Euro</option><option value="GBP">GBP · Pound Sterling</option><option value="CAD">CAD · Canadian Dollar</option><option value="AUD">AUD · Australian Dollar</option><option value="MMK">MMK · Myanmar Kyat</option></InputSelect><ValidationMessage For="@(() => _model.Currency)" class="mt-1 block text-xs text-red-600" /></div>
+                @if (!_editing)
+                {
+                    <div class="sm:col-span-2"><label class="label" for="initial-admin">Shopkeeper admin email <span class="font-normal text-slate-400">(required to invite)</span></label><InputText id="initial-admin" type="email" class="field" @bind-Value="_model.InitialAdminEmail" placeholder="owner@example.com" /><ValidationMessage For="@(() => _model.InitialAdminEmail)" class="mt-1 block text-xs text-red-600" /></div>
+                }
+            </div>
+            <div class="mt-8 border-t border-slate-100 pt-6">
+                <h3 class="text-sm font-bold">Contact information</h3><p class="mt-1 text-xs text-slate-500">Shown to customers on the store website in a later storefront phase.</p>
+                <div class="mt-4 grid gap-5 sm:grid-cols-2"><div><label class="label" for="contact-email">Contact email</label><InputText id="contact-email" type="email" class="field" @bind-Value="_model.ContactEmail" placeholder="hello@shop.com" /><ValidationMessage For="@(() => _model.ContactEmail)" class="mt-1 block text-xs text-red-600" /></div><div><label class="label" for="contact-phone">Contact phone</label><InputText id="contact-phone" class="field" @bind-Value="_model.ContactPhone" placeholder="+1 555 0100" /><ValidationMessage For="@(() => _model.ContactPhone)" class="mt-1 block text-xs text-red-600" /></div></div>
+            </div>
+        </section>
+
+        <div class="space-y-6">
+            <section class="panel p-5 sm:p-6">
+                <div class="flex items-start gap-3 border-b border-slate-100 pb-5"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-violet-50 text-violet-700">✦</span><div><h2 class="font-bold">Store branding</h2><p class="mt-1 text-xs text-slate-500">Upload a logo and choose store colors.</p></div></div>
+                <div class="mt-5"><label class="label">Logo image <span class="font-normal text-slate-400">PNG, JPEG or WebP · up to 2 MB</span></label><div class="flex items-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                    @if (!string.IsNullOrWhiteSpace(_logoPath)) { <img src="@_logoPath" alt="Current store logo" class="h-16 w-16 rounded-xl border border-slate-200 bg-white object-contain p-1" /> }
+                    else { <span class="grid h-16 w-16 place-items-center rounded-xl bg-white text-2xl text-slate-300">▧</span> }
+                    <div class="min-w-0 flex-1"><InputFile OnChange="LogoSelected" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-forest-100 file:px-3 file:py-2 file:text-xs file:font-bold file:text-forest-800 hover:file:bg-forest-200" /><p class="mt-2 truncate text-xs text-slate-400">@(_selectedLogo?.Name ?? (_logoPath is null ? "No logo selected" : "Current logo saved"))</p></div>
+                </div></div>
+                <div class="mt-6 space-y-4">
+                    <div><label class="label" for="primary-color">Primary color</label><div class="flex items-center gap-3"><input id="primary-color" type="color" @bind="_model.PrimaryColor" class="h-11 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" /><InputText class="field font-mono uppercase" @bind-Value="_model.PrimaryColor" maxlength="7" /></div><ValidationMessage For="@(() => _model.PrimaryColor)" class="mt-1 block text-xs text-red-600" /></div>
+                    <div><label class="label" for="secondary-color">Secondary color</label><div class="flex items-center gap-3"><input id="secondary-color" type="color" @bind="_model.SecondaryColor" class="h-11 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" /><InputText id="secondary-color-hex" class="field font-mono uppercase" @bind-Value="_model.SecondaryColor" maxlength="7" /></div><ValidationMessage For="@(() => _model.SecondaryColor)" class="mt-1 block text-xs text-red-600" /></div>
+                </div>
+                <div class="mt-6 rounded-xl p-4 text-white" style="background:linear-gradient(120deg, @_model.PrimaryColor, @_model.SecondaryColor)"><p class="text-[10px] font-bold uppercase tracking-wider text-white/75">Live color preview</p><p class="mt-2 text-sm font-extrabold">@(_model.Name is { Length: > 0 } ? _model.Name : "Your store name")</p></div>
+            </section>
+            <section class="panel p-5 sm:p-6">
+                <div class="flex items-start gap-3"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-amber-50 text-amber-700">✉</span><div><h2 class="font-bold">Shopkeeper invitation</h2><p class="mt-1 text-xs leading-5 text-slate-500">The secure setup link expires after 48 hours. You can resend or cancel it from the store’s invitation page.</p></div></div>
+            </section>
+        </div>
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end xl:col-span-2"><a href="/stores" class="btn-secondary">Cancel</a><button type="submit" class="btn-primary" disabled="@_saving">@(_saving ? "Saving…" : _editing ? "Save changes" : "Create store and send invite")</button></div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public Guid StoreId { get; set; }
+    private StoreDraft _model = new();
+    private IReadOnlyList<PlanRow> _plans = Array.Empty<PlanRow>();
+    private IBrowserFile? _selectedLogo;
+    private string? _logoPath;
+    private string? _error;
+    private string? _subdomainMessage;
+    private bool? _subdomainAvailable;
+    private bool _checkingSubdomain;
+    private bool _loading = true;
+    private bool _saving;
+    private bool _editing => StoreId != Guid.Empty;
+    private Guid? _savedId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var allPlans = await PlansService.GetAllAsync();
+            if (_editing)
+            {
+                _model = await StoresService.GetDraftAsync(StoreId) ?? throw new KeyNotFoundException("Store not found.");
+                _logoPath = await StoresService.GetLogoPathAsync(StoreId);
+                _plans = allPlans.Where(p => p.IsActive || p.Id == _model.PlanId).ToArray();
+            }
+            else
+            {
+                _plans = allPlans.Where(p => p.IsActive).ToArray();
+                if (_plans.Count > 0) _model.PlanId = _plans[0].Id;
+            }
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void LogoSelected(InputFileChangeEventArgs args)
+    {
+        _selectedLogo = args.File;
+        _error = null;
+        if (_selectedLogo.Size > LogoStorage.MaximumLogoBytes) _error = "Logo files must be smaller than 2 MB.";
+    }
+
+    private async Task CheckSubdomainAsync()
+    {
+        _checkingSubdomain = true;
+        _subdomainMessage = null;
+        try
+        {
+            _subdomainAvailable = await StoresService.IsSubdomainAvailableAsync(_model.Subdomain, _editing ? StoreId : null);
+            _subdomainMessage = _subdomainAvailable == true ? "Available" : "Already in use or invalid";
+        }
+        catch (Exception ex) { _subdomainAvailable = false; _subdomainMessage = ex.Message; }
+        finally { _checkingSubdomain = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        if (!_editing && string.IsNullOrWhiteSpace(_model.InitialAdminEmail))
+        {
+            _error = "Add the shopkeeper admin email so the initial invitation can be sent.";
+            return;
+        }
+        if (_subdomainAvailable == false && !_editing)
+        {
+            _error = "Choose a different subdomain before saving.";
+            return;
+        }
+        _saving = true;
+        try
+        {
+            var uploadedLogo = _selectedLogo is null ? null : await LogoStorage.SaveAsync(_selectedLogo);
+            var id = _savedId ?? await StoresService.SaveAsync(_model, uploadedLogo, _editing ? StoreId : null);
+            _savedId = id;
+            if (!_editing)
+            {
+                try
+                {
+                    await Invitations.SendOrResendAsync(id, _model.InitialAdminEmail!);
+                    Navigation.NavigateTo("/stores?created=1", forceLoad: true);
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _error = $"Store created. Invitation email could not be sent: {ex.Message}";
+                    return;
+                }
+            }
+            Navigation.NavigateTo("/stores?updated=1", forceLoad: true);
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+}

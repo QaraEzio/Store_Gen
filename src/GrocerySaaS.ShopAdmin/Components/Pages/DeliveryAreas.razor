@@ -1,0 +1,21 @@
+@page "/delivery-areas"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject StoreManagementService Management
+@inject ShopAdminService Shop
+<PageTitle>Delivery areas · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">SERVICE COVERAGE</p><h1>Delivery areas</h1><p class="muted">Set delivery fees and minimum order amounts for each zone.</p></div><a class="btn btn-primary" href="/delivery-areas/new">＋ Add area</a></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+<div class="notice-card"><span>ⓘ</span><p>Fees and minimums use your store currency: <strong>@Currency</strong>. Inactive areas remain in customer order history but can’t be assigned to new delivery profiles.</p></div>
+<section class="panel table-panel"><div class="table-toolbar"><div><strong>Delivery coverage</strong><span class="muted"> · @Rows.Count area(s)</span></div><span class="muted">Ordered by sort position</span></div>
+@if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">⌖</div><h2>Set up your first delivery area</h2><p>Define the service zone, fee and minimum order. You can assign delivery profiles to active areas.</p><a class="btn btn-primary" href="/delivery-areas/new">Create an area</a></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Area</th><th>Delivery fee</th><th>Minimum order</th><th>Delivery team</th><th>Sort</th><th>Status</th><th></th></tr></thead><tbody>@foreach (var row in Rows) { <tr><td><span><strong>@row.Name</strong><small class="cell-sub">@(row.Description ?? "No description")</small></span></td><td>@Money(row.DeliveryFee)</td><td>@Money(row.MinimumOrderAmount)</td><td><span class="count-pill">@row.AssignedDeliveryMenCount</span></td><td>@row.SortOrder</td><td><span class="badge @(row.IsActive ? "badge-green" : "badge-muted")">@(row.IsActive ? "Active" : "Inactive")</span></td><td class="actions"><a class="table-action" href="/delivery-areas/@row.Id">Edit</a><button class="table-action @(row.IsActive ? "danger-text" : "")" @onclick="() => ToggleAsync(row)">@(row.IsActive ? "Deactivate" : "Activate")</button></td></tr> }</tbody></table></div> }
+</section>
+@code {
+    private List<DeliveryAreaRow> Rows = [];
+    private string Currency = "USD";
+    private string? Error;
+    protected override async Task OnInitializedAsync() { Currency = (await Shop.GetThemeAsync()).Currency; await LoadAsync(); }
+    private async Task LoadAsync() => Rows = (await Management.GetDeliveryAreasAsync()).ToList();
+    private string Money(decimal value) => $"{value:N2} {Currency}";
+    private async Task ToggleAsync(DeliveryAreaRow row) { try { Error = null; await Management.SaveDeliveryAreaAsync(new DeliveryAreaDraft { Id=row.Id, Name=row.Name, Description=row.Description, DeliveryFee=row.DeliveryFee, MinimumOrderAmount=row.MinimumOrderAmount, SortOrder=row.SortOrder, IsActive=!row.IsActive }); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } }
+}

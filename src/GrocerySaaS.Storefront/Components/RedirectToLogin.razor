@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true && state.User.IsInRole(RoleNames.Customer))
+        {
+            Navigation.NavigateTo("/", forceLoad: true);
+            return;
+        }
+        var current = new Uri(Navigation.Uri);
+        var returnUrl = Uri.EscapeDataString(current.PathAndQuery);
+        var loginPath = current.AbsolutePath.StartsWith("/delivery", StringComparison.OrdinalIgnoreCase)
+            ? "/delivery/login" : "/account/login";
+        Navigation.NavigateTo($"{loginPath}?returnUrl={returnUrl}", forceLoad: true);
+    }
+}

@@ -1,0 +1,23 @@
+@page "/categories"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+@inject NavigationManager Nav
+<PageTitle>Categories · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">CATALOG STRUCTURE</p><h1>Categories</h1><p class="muted">Group products into clear sections and optional sub-categories.</p></div><a class="btn btn-primary" href="/categories/new">＋ New category</a></div>
+@if (Message is not null) { <div class="alert alert-error">@Message</div> }
+<div class="panel table-panel"><div class="table-toolbar"><div><strong>Your categories</strong><span class="muted"> · @Rows.Count total</span></div><span class="muted">Sorted by position, then name</span></div>
+@if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">▦</div><h2>Start with a category</h2><p>Create a top-level category such as Produce or Pantry, then add sub-categories to keep your catalog easy to browse.</p><a class="btn btn-primary" href="/categories/new">Create your first category</a></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Category</th><th>Parent</th><th>Products</th><th>Sort order</th><th>Status</th><th></th></tr></thead><tbody>
+@foreach (var row in Rows) { <tr><td><div class="category-cell">@if (row.ParentCategoryId is not null) { <span class="tree-mark">↳</span> }<img class="table-thumb" src="@(row.ImagePath ?? "/images/category-placeholder.svg")" alt="" onerror="this.style.display='none'" /><span><strong>@row.Name</strong><small>@(row.ParentCategoryId is null ? "Top-level category" : "Sub-category")</small></span></div></td><td>@(row.ParentName ?? "—")</td><td><span class="count-pill">@row.ProductCount</span></td><td>@row.SortOrder</td><td><span class="badge @(row.IsActive ? "badge-green" : "badge-muted")">@(row.IsActive ? "Active" : "Hidden")</span></td><td class="actions"><a class="table-action" href="/categories/@row.Id">Edit</a><button class="table-action danger-text" @onclick="() => AskDelete(row)">Delete</button></td></tr> }
+</tbody></table></div> }
+</div>
+@if (Deleting is not null) { <div class="confirm-shade"><section class="confirm-card"><p class="eyebrow">DELETE CATEGORY</p><h2>Delete “@Deleting.Name”?</h2><p class="muted">This action is permanent for this category. It can’t be deleted if it still contains products or sub-categories.</p><div class="form-actions"><button class="btn btn-soft" @onclick="() => Deleting = null">Cancel</button><button class="btn btn-danger" @onclick="ConfirmDeleteAsync">Delete category</button></div></section></div> }
+@code {
+    private List<CategoryRow> Rows = [];
+    private CategoryRow? Deleting;
+    private string? Message;
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private async Task LoadAsync() { Rows = (await Shop.GetCategoriesAsync()).ToList(); }
+    private void AskDelete(CategoryRow row) { Deleting = row; Message = null; }
+    private async Task ConfirmDeleteAsync() { try { if (Deleting is not null) await Shop.DeleteCategoryAsync(Deleting.Id); Deleting = null; await LoadAsync(); } catch (Exception ex) { Message = ex.Message; Deleting = null; } }
+}

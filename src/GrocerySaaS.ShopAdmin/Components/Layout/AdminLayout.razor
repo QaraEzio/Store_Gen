@@ -1,0 +1,48 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ShopAdminService Shop
+@inject StoreThemeState ThemeState
+
+<div class="app-shell" style="@ThemeStyle">
+    <aside class="sidebar">
+        <a class="brand" href="/">
+            @if (!string.IsNullOrWhiteSpace(Theme?.LogoPath)) { <img class="brand-logo" src="@Theme.LogoPath" alt="" /> }
+            else { <span class="brand-mark">M</span> }
+            <span class="brand-copy"><strong>@(Theme?.Name ?? "Your store")</strong><small>SHOPKEEPER ADMIN</small></span>
+        </a>
+        <div class="side-label">Store management</div>
+        <nav class="side-nav">
+            <NavLink href="/" Match="NavLinkMatch.All" class="side-link"><span>⌂</span> Overview</NavLink>
+            <NavLink href="/categories" class="side-link"><span>▦</span> Categories</NavLink>
+            <NavLink href="/products" class="side-link"><span>▣</span> Products</NavLink>
+            <NavLink href="/inventory" class="side-link"><span>↕</span> Inventory</NavLink>
+            <NavLink href="/orders" class="side-link"><span>▤</span> Orders</NavLink>
+            <NavLink href="/coupons" class="side-link"><span>%</span> Coupons</NavLink>
+            <NavLink href="/reports" class="side-link"><span>▥</span> Reports</NavLink>
+            <NavLink href="/audit-log" class="side-link"><span>◷</span> Audit log</NavLink>
+            <NavLink href="/delivery-men" class="side-link"><span>♙</span> Delivery team</NavLink>
+            <NavLink href="/delivery-areas" class="side-link"><span>⌖</span> Delivery areas</NavLink>
+            <NavLink href="/customers" class="side-link"><span>♧</span> Customers</NavLink>
+            <NavLink href="/settings" class="side-link"><span>⚙</span> Store settings</NavLink>
+        </nav>
+        <div class="sidebar-bottom">
+            @if (Theme is not null) { <div class="plan-card"><small>YOUR PLAN</small><strong>@Theme.MaxProducts product limit</strong><span>Store slug · @Theme.Subdomain</span></div> }
+            <AuthorizeView><Authorized Context="auth"><div class="user-chip"><span class="avatar">@Initials(auth.User.Identity?.Name)</span><span class="user-email">@auth.User.Identity?.Name</span></div></Authorized></AuthorizeView>
+            <form method="post" action="/auth/logout"><AntiforgeryToken /><button class="signout" type="submit">↪ &nbsp;Sign out</button></form>
+        </div>
+    </aside>
+    <main class="main-area">
+        <header class="topbar"><div><span class="topbar-kicker">Store workspace</span><strong>@(Theme?.Name ?? "Store administration")</strong></div><div class="topbar-right"><span class="store-pill"><i></i> Store active</span><a class="topbar-settings" href="/settings" aria-label="Store settings">⚙</a></div></header>
+        <div class="content"><ErrorBoundary><ChildContent>@Body</ChildContent><ErrorContent><section class="panel"><h2>Could not load this section</h2><p class="muted">An unexpected error occurred. Refresh the page or try again shortly.</p><a class="btn btn-primary" href="/">Back to dashboard</a></section></ErrorContent></ErrorBoundary></div>
+    </main>
+</div>
+
+@code {
+    private StoreTheme? Theme;
+    private string ThemeStyle => $"--brand-primary:{ThemeColor(Theme?.PrimaryColor, "#166534")};--brand-secondary:{ThemeColor(Theme?.SecondaryColor, "#f59e0b")}";
+    protected override async Task OnInitializedAsync() { ThemeState.Changed += OnThemeChanged; try { Theme = ThemeState.Current ?? await Shop.GetThemeAsync(); ThemeState.Set(Theme); } catch { } }
+    private void OnThemeChanged() { Theme = ThemeState.Current; _ = InvokeAsync(StateHasChanged); }
+    private static string ThemeColor(string? color, string fallback) => System.Text.RegularExpressions.Regex.IsMatch(color ?? "", "^#[0-9a-fA-F]{6}$") ? color! : fallback;
+    public void Dispose() => ThemeState.Changed -= OnThemeChanged;
+    private static string Initials(string? name) => string.IsNullOrWhiteSpace(name) ? "SA" : new string(name.Trim().Split('@')[0].Split(' ').Take(2).Select(p => char.ToUpperInvariant(p[0])).ToArray());
+}

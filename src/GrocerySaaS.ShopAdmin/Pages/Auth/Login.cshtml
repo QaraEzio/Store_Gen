@@ -1,0 +1,11 @@
+@page "/auth/login"
+@model GrocerySaaS.ShopAdmin.Pages.Auth.LoginModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Shopkeeper sign in";
+}
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>@ViewData["Title"] · MarketPilot</title><link rel="stylesheet" href="/css/shop.css" /></head>
+<body class="login-body"><main class="login-wrap"><section class="login-story"><a class="login-logo" href="/">M</a><p class="eyebrow">SHOPKEEPER WORKSPACE</p><h1>Your store,<br />beautifully managed.</h1><p>Keep your catalog, categories and stock in sync from one calm, secure workspace.</p><div class="story-bottom">MarketPilot · Store administration</div></section><section class="login-panel"><div class="login-card"><div class="mobile-mark">M</div><p class="eyebrow">@(Model.StoreName ?? "STORE ADMIN")</p><h2>Welcome back</h2><p class="muted">Sign in with the shop admin account for this store.</p>
+@if (Model.Denied == "1") { <div class="alert alert-warn">This account does not have permission to manage the store.</div> }
+<form method="post" class="form-stack"><input type="hidden" asp-for="ReturnUrl" /><div asp-validation-summary="ModelOnly" class="alert alert-error"></div><div><label asp-for="Input.Email" class="label">Email address</label><input asp-for="Input.Email" class="field" type="email" autocomplete="username" placeholder="you@yourstore.com" autofocus /><span asp-validation-for="Input.Email" class="validation"></span></div><div><label asp-for="Input.Password" class="label">Password</label><input asp-for="Input.Password" class="field" type="password" autocomplete="current-password" placeholder="Enter your password" /><span asp-validation-for="Input.Password" class="validation"></span></div><label class="check-row"><input asp-for="Input.RememberMe" /> Keep me signed in</label><button class="btn btn-primary login-submit" type="submit">Sign in securely <span>→</span></button></form><p class="login-foot">Access is limited to shop administrator accounts assigned to this store.</p></div></section></main></body></html>

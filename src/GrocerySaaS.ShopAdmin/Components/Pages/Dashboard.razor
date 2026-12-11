@@ -1,0 +1,21 @@
+@page "/"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+<PageTitle>Overview · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">STORE OVERVIEW</p><h1>Good to see you</h1><p class="muted">Here’s what’s happening with your catalog today.</p></div><a class="btn btn-primary" href="/products/new">＋ Add product</a></div>
+@if (Stats is null) { <div class="panel loading-card">Loading your store…</div> }
+else {
+<div class="metric-grid">
+    <article class="metric-card"><div class="metric-icon icon-green">▣</div><div class="metric-label">Products</div><strong>@Stats.ProductCount <small>/ @Stats.MaxProducts</small></strong><div class="metric-foot"><span>Active catalog items</span><a href="/products">View all →</a></div><div class="limit-track"><span style="width:@ProductPercent%"></span></div></article>
+    <article class="metric-card"><div class="metric-icon icon-amber">▦</div><div class="metric-label">Categories</div><strong>@Stats.CategoryCount</strong><div class="metric-foot"><span>Including sub-categories</span><a href="/categories">Manage →</a></div></article>
+    <article class="metric-card"><div class="metric-icon icon-rose">!</div><div class="metric-label">Low stock</div><strong class="@(Stats.LowStockCount > 0 ? "text-alert" : "")">@Stats.LowStockCount</strong><div class="metric-foot"><span>Items at or below alert level</span><a href="/inventory">Review stock →</a></div></article>
+    <article class="metric-card"><div class="metric-icon icon-slate">◌</div><div class="metric-label">Out of stock</div><strong>@Stats.OutOfStockCount</strong><div class="metric-foot"><span>Products with no units available</span><a href="/inventory">Update stock →</a></div></article>
+</div>
+<div class="dashboard-grid"><section class="panel welcome-panel"><div class="welcome-copy"><p class="eyebrow">YOUR STORE IS READY</p><h2>Make your catalog work for you.</h2><p>Add clear categories, product photos, current prices and accurate stock. Your changes are saved securely to this store only.</p><div class="quick-actions"><a class="btn btn-primary" href="/products/new">Create a product <span>→</span></a><a class="btn btn-soft" href="/categories">Set up categories</a></div></div><div class="welcome-illustration"><div class="basket"><span>🥑</span><span>🍊</span><span>🥬</span><span>🍞</span></div><div class="illus-caption">Fresh choices, organized.</div></div></section>
+<section class="panel plan-panel"><div class="panel-heading"><div><p class="eyebrow">SUBSCRIPTION</p><h2>@Stats.PlanName plan</h2></div><span class="badge badge-green">Active</span></div><p class="muted">Your current catalog allowance is <strong>@Stats.MaxProducts active products</strong>. Archived products don’t count toward the limit.</p><div class="plan-progress"><div><span>Product usage</span><strong>@Stats.ProductCount / @Stats.MaxProducts</strong></div><div class="limit-track"><span style="width:@ProductPercent%"></span></div></div><div class="tip-row"><span>✦</span><span>To change plans or increase your product limit, contact your platform administrator.</span></div></section></div>
+}
+@code {
+    private ShopDashboard? Stats;
+    private int ProductPercent => Stats is null || Stats.MaxProducts <= 0 ? 0 : Math.Clamp((int)Math.Round(Stats.ProductCount * 100d / Stats.MaxProducts), 0, 100);
+    protected override async Task OnInitializedAsync() => Stats = await Shop.GetDashboardAsync();
+}

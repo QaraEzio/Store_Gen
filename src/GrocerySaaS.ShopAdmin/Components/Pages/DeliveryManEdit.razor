@@ -1,0 +1,30 @@
+@page "/delivery-men/new"
+@page "/delivery-men/{Id:guid}"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject StoreManagementService Management
+@inject ShopAdminService Shop
+@inject NavigationManager Nav
+<PageTitle>@(Id is null ? "Add delivery profile" : "Edit delivery profile") · Shop admin</PageTitle>
+<div class="page-heading"><div><a class="back-link" href="/delivery-men">← Delivery team</a><p class="eyebrow">PEOPLE & OPERATIONS</p><h1>@(Id is null ? "Add delivery profile" : "Edit delivery profile")</h1><p class="muted">Use the store’s plan wisely and keep contact details current.</p></div></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Busy) { <div class="panel loading-card">Loading profile…</div> }
+else {
+<EditForm Model="Draft" OnValidSubmit="SaveAsync"><DataAnnotationsValidator /><div class="form-layout"><section class="panel form-panel"><div class="panel-heading"><div><p class="eyebrow">DELIVERY PROFILE</p><h2>Contact and coverage</h2></div><span class="step-bubble">01</span></div><div class="form-grid">
+<div class="span-2"><label class="label">Full name</label><InputText class="field" @bind-Value="Draft.DisplayName" placeholder="e.g. Aye Chan" /><ValidationMessage For="() => Draft.DisplayName" /></div>
+<div class="span-2"><label class="label">Email address</label><InputText class="field" type="email" @bind-Value="Draft.Email" placeholder="delivery@yourstore.com" /><ValidationMessage For="() => Draft.Email" /><small class="field-hint">Must be unique within this store.</small></div>
+<div><label class="label">Phone number <span class="optional">Optional</span></label><InputText class="field" @bind-Value="Draft.PhoneNumber" placeholder="+1 555 0100" /><ValidationMessage For="() => Draft.PhoneNumber" /></div>
+<div><label class="label">Delivery area <span class="optional">Optional</span></label><InputSelect class="field" @bind-Value="Draft.DeliveryAreaId"><option value="">Unassigned</option>@foreach (var area in Areas) { <option value="@area.Id">@area.Name</option> }</InputSelect></div>
+<div class="span-2"><label class="label">@(Id is null ? "Initial password" : "Reset password") <span class="optional">@(Id is null ? "Required · 12+ characters" : "Optional · leave blank to keep current")</span></label><InputText class="field" type="password" autocomplete="new-password" @bind-Value="Draft.Password" placeholder="Use a strong password" /><ValidationMessage For="() => Draft.Password" /><small class="field-hint">The password is stored only as an Identity hash. Share it with the driver securely; it is never shown again.</small></div>
+</div><div class="notice-card in-form"><span>🔒</span><p><strong>Driver sign-in.</strong> Drivers use this store’s storefront at <code>/delivery/login</code>. Only assigned orders appear in their mobile delivery workspace.</p></div><div class="form-actions"><a class="btn btn-soft" href="/delivery-men">Cancel</a><button class="btn btn-primary" type="submit" disabled="@Saving">@(Saving ? "Saving…" : "Save profile")</button></div></section><aside class="panel tips-panel"><p class="eyebrow">PLAN LIMIT</p><h2>@ActiveCount of @MaxDeliveryMen active</h2><p class="muted">Your store’s subscription includes a maximum number of active delivery profiles. Deactivating a profile frees a seat.</p><div class="plan-progress"><div class="limit-track"><span style="width:@UsagePercent%"></span></div></div><p class="tiny-note">Only ShopAdmin accounts can create, edit or deactivate delivery profiles.</p></aside></div></EditForm>
+}
+@code {
+    [Parameter] public Guid? Id { get; set; }
+    private DeliveryManDraft Draft = new();
+    private List<DeliveryAreaRow> Areas = [];
+    private int MaxDeliveryMen, ActiveCount;
+    private bool Busy = true, Saving;
+    private string? Error;
+    private int UsagePercent => MaxDeliveryMen <= 0 ? 100 : Math.Clamp((int)Math.Round(ActiveCount * 100d / MaxDeliveryMen), 0, 100);
+    protected override async Task OnParametersSetAsync() { Busy = true; Error = null; try { var theme = await Shop.GetThemeAsync(); MaxDeliveryMen = theme.MaxDeliveryMen; var all = await Management.GetDeliveryMenAsync(); ActiveCount = all.Count(d => d.IsActive); Areas = (await Management.GetDeliveryAreasAsync()).Where(a => a.IsActive).ToList(); if (Id is Guid id) { var row = all.SingleOrDefault(d => d.Id == id) ?? throw new KeyNotFoundException("Delivery profile not found."); Draft = new DeliveryManDraft { Id = row.Id, DisplayName = row.DisplayName, Email = row.Email, PhoneNumber = row.PhoneNumber, DeliveryAreaId = row.DeliveryAreaId }; } else Draft = new DeliveryManDraft(); } catch (Exception ex) { Error = ex.Message; } finally { Busy = false; } }
+    private async Task SaveAsync() { Saving = true; Error = null; try { if (Id is Guid id) { Draft.Id = id; await Management.UpdateDeliveryManAsync(id, Draft); } else await Management.CreateDeliveryManAsync(Draft); Nav.NavigateTo("/delivery-men"); } catch (Exception ex) { Error = ex.Message; } finally { Saving = false; } }
+}

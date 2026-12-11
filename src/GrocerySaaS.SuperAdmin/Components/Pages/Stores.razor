@@ -1,0 +1,122 @@
+@page "/stores"
+@attribute [Authorize(Policy = "PlatformSuperAdmin")]
+@inject StoreService StoresService
+
+<PageTitle>Stores · MarketPilot</PageTitle>
+<div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+    <div><p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Tenants</p><h1 class="mt-2 text-3xl font-extrabold tracking-tight">Stores</h1><p class="mt-2 text-sm text-slate-500">Search, review, pause or onboard your shopkeeper accounts.</p></div>
+    <a href="/stores/new" class="btn-primary"><span class="mr-2 text-lg leading-none">+</span>Create store</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">@_message</div>
+}
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">@_error</div>
+}
+
+<div class="panel mt-7 overflow-hidden">
+    <div class="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div><h2 class="font-bold text-slate-900">All stores</h2><p class="mt-1 text-xs text-slate-500">@(_result?.TotalCount ?? 0) total tenants</p></div>
+        <div class="relative w-full sm:max-w-xs">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
+            <input class="field pl-10" placeholder="Search store or subdomain…" @bind="_search" @bind:event="oninput" @bind:after="SearchAsync" />
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <div class="space-y-4 p-6"><div class="h-12 animate-pulse rounded-xl bg-slate-100"></div><div class="h-12 animate-pulse rounded-xl bg-slate-100"></div><div class="h-12 animate-pulse rounded-xl bg-slate-100"></div></div>
+    }
+    else if (_result is { Items.Count: > 0 })
+    {
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-left">
+                <thead class="bg-slate-50/70 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400"><tr><th class="px-6 py-3">Store</th><th class="px-5 py-3">Plan</th><th class="px-5 py-3">Invitation</th><th class="px-5 py-3">Status</th><th class="px-6 py-3 text-right">Actions</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach (var store in _result.Items)
+                    {
+                        <tr class="transition hover:bg-slate-50/70">
+                            <td class="whitespace-nowrap px-6 py-4"><div class="flex items-center gap-3">
+                                @if (!string.IsNullOrWhiteSpace(store.LogoPath)) { <img src="@store.LogoPath" alt="" class="h-10 w-10 rounded-xl border border-slate-100 object-cover" /> }
+                                else { <span class="grid h-10 w-10 place-items-center rounded-xl bg-forest-50 text-sm font-bold text-forest-700">@Initials(store.Name)</span> }
+                                <span><span class="block text-sm font-bold text-slate-800">@store.Name</span><span class="mt-0.5 block text-xs text-slate-400">@($"{store.Subdomain}.yourbrand.com") · @store.Currency</span></span>
+                            </div></td>
+                            <td class="whitespace-nowrap px-5 py-4"><span class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600">@store.PlanName</span></td>
+                            <td class="whitespace-nowrap px-5 py-4"><span class="text-xs font-semibold @InviteTone(store.LatestInviteStatus)">@InviteText(store)</span>
+                                @if (store.LatestInviteStatus == "Pending" && store.InviteExpiresAtUtc is not null) { <span class="mt-1 block text-[10px] text-slate-400">Expires @store.InviteExpiresAtUtc.Value.ToLocalTime().ToString("MMM d, h:mm tt")</span> }
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4"><span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold @(store.IsActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")"><span class="h-1.5 w-1.5 rounded-full @(store.IsActive ? "bg-emerald-500" : "bg-slate-400")"></span>@(store.IsActive ? "Active" : "Suspended")</span></td>
+                            <td class="whitespace-nowrap px-6 py-4 text-right"><div class="inline-flex items-center gap-2">
+                                <a href="/stores/@store.Id/invitations" class="rounded-lg px-2 py-1.5 text-xs font-semibold text-forest-700 hover:bg-forest-50">Invite</a>
+                                <a href="/stores/@store.Id/edit" class="rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">Edit</a>
+                                <button class="rounded-lg px-2 py-1.5 text-xs font-semibold @(store.IsActive ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50")" @onclick="() => ToggleStatusAsync(store)">@(store.IsActive ? "Suspend" : "Reactivate")</button>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p class="text-xs text-slate-500">Showing @StartRow–@EndRow of @_result.TotalCount stores</p>
+            <div class="flex items-center gap-2"><button class="btn-secondary !px-3 !py-2 text-xs" disabled="@(_page <= 1)" @onclick="PreviousAsync">← Previous</button><span class="px-2 text-xs font-semibold text-slate-500">Page @_page of @_result.TotalPages</span><button class="btn-secondary !px-3 !py-2 text-xs" disabled="@(_page >= _result.TotalPages)" @onclick="NextAsync">Next →</button></div>
+        </div>
+    }
+    else
+    {
+        <div class="px-6 py-16 text-center"><div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-forest-50 text-2xl text-forest-700">▤</div><h3 class="mt-4 font-bold text-slate-900">No stores found</h3><p class="mt-1 text-sm text-slate-500">Try another search or create your first store.</p><a href="/stores/new" class="btn-primary mt-5">Create a store</a></div>
+    }
+</div>
+
+@code {
+    private PagedResult<StoreRow>? _result;
+    private string _search = string.Empty;
+    private string? _message;
+    private string? _error;
+    private int _page = 1;
+    private bool _loading = true;
+    private int StartRow => _result is null || _result.TotalCount == 0 ? 0 : ((_page - 1) * _result.PageSize) + 1;
+    private int EndRow => _result is null ? 0 : Math.Min(_page * _result.PageSize, _result.TotalCount);
+
+    [SupplyParameterFromQuery(Name = "created")] public string? Created { get; set; }
+    [SupplyParameterFromQuery(Name = "updated")] public string? Updated { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        if (Created == "1") _message = "Store created and the invitation email was sent.";
+        else if (Updated == "1") _message = "Store changes saved.";
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try { _result = await StoresService.SearchAsync(_search, _page); _error = null; }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task SearchAsync() { _page = 1; await LoadAsync(); }
+    private async Task PreviousAsync() { if (_page > 1) { _page--; await LoadAsync(); } }
+    private async Task NextAsync() { if (_result is not null && _page < _result.TotalPages) { _page++; await LoadAsync(); } }
+
+    private async Task ToggleStatusAsync(StoreRow store)
+    {
+        _message = null; _error = null;
+        try
+        {
+            await StoresService.SetActiveAsync(store.Id, !store.IsActive);
+            _message = $"{store.Name} is now {(store.IsActive ? "suspended" : "active")}.";
+            await LoadAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => char.ToUpperInvariant(s[0])));
+    private static string InviteText(StoreRow store) => store.LatestInviteStatus ?? "Not invited";
+    private static string InviteTone(string? status) => status switch
+    {
+        "Accepted" => "text-emerald-700", "Pending" => "text-amber-700", "Expired" => "text-red-600", _ => "text-slate-400"
+    };
+}

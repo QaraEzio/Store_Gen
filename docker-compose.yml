@@ -1,0 +1,147 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-grocery_saas}
+      POSTGRES_USER: ${POSTGRES_USER:-grocery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grocery_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - grocery_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grocery} -d ${POSTGRES_DB:-grocery_saas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  shopadmin:
+    build:
+      context: .
+      dockerfile: src/GrocerySaaS.ShopAdmin/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-grocery_saas};Username=${POSTGRES_USER:-grocery};Password=${POSTGRES_PASSWORD:-grocery_dev_password}}
+      Tenant__RootDomain: yourbrand.com
+      DataProtection__KeysPath: /var/lib/grocery-saas/shop-keys
+      Email__Smtp__Host: mailhog
+      Email__Smtp__Port: 1025
+      Email__Smtp__Security: None
+      Email__Smtp__FromAddress: noreply@yourbrand.local
+      Email__Smtp__FromName: MarketPilot
+    ports:
+      - "8082:8080"
+    volumes:
+      - shop_uploads:/app/wwwroot/uploads
+      - shop_keys:/var/lib/grocery-saas/shop-keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+      mailhog:
+        condition: service_started
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: .
+      dockerfile: src/GrocerySaaS.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      Database__ApplyMigrations: ${APPLY_DATABASE_MIGRATIONS:-true}
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-grocery_saas};Username=${POSTGRES_USER:-grocery};Password=${POSTGRES_PASSWORD:-grocery_dev_password}}
+      Tenant__RootDomain: yourbrand.com
+      Tenant__PlatformHost: admin.yourbrand.com
+      Seed__SuperAdmin__Email: ${SUPERADMIN_EMAIL:?Set SUPERADMIN_EMAIL in .env}
+      Seed__SuperAdmin__Password: ${SUPERADMIN_PASSWORD:?Set SUPERADMIN_PASSWORD in .env}
+      Seed__SuperAdmin__DisplayName: ${SUPERADMIN_DISPLAY_NAME:-Platform Owner}
+      DataProtection__KeysPath: /var/lib/grocery-saas/shop-keys
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
+      Email__Smtp__Host: mailhog
+      Email__Smtp__Port: 1025
+      Email__Smtp__Security: None
+      Email__Smtp__FromAddress: noreply@yourbrand.local
+      Email__Smtp__FromName: MarketPilot
+    ports:
+      - "8080:8080"
+    volumes:
+      - shop_keys:/var/lib/grocery-saas/shop-keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+
+  storefront:
+    build:
+      context: .
+      dockerfile: src/GrocerySaaS.Storefront/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-grocery_saas};Username=${POSTGRES_USER:-grocery};Password=${POSTGRES_PASSWORD:-grocery_dev_password}}
+      Tenant__RootDomain: yourbrand.com
+      Storefront__DemoMode: "false"
+      DataProtection__KeysPath: /var/lib/grocery-saas/customer-keys
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Email__Smtp__Host: mailhog
+      Email__Smtp__Port: 1025
+      Email__Smtp__Security: None
+      Email__Smtp__FromAddress: noreply@yourbrand.local
+      Email__Smtp__FromName: MarketPilot
+    ports:
+      - "8083:8080"
+    volumes:
+      - shop_uploads:/app/wwwroot/uploads:ro
+      - customer_keys:/var/lib/grocery-saas/customer-keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  superadmin:
+    build:
+      context: .
+      dockerfile: src/GrocerySaaS.SuperAdmin/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-grocery_saas};Username=${POSTGRES_USER:-grocery};Password=${POSTGRES_PASSWORD:-grocery_dev_password}}
+      Portal__PublicBaseUrl: http://admin.localhost:8081
+      ShopAdmin__PublicBaseUrl: http://{subdomain}.localhost:8082
+      Email__Smtp__Host: mailhog
+      Email__Smtp__Port: 1025
+      Email__Smtp__Security: None
+      Email__Smtp__FromAddress: noreply@yourbrand.local
+      Email__Smtp__FromName: MarketPilot
+      DataProtection__KeysPath: /var/lib/grocery-saas/keys
+    ports:
+      - "8081:8080"
+    volumes:
+      - portal_uploads:/app/wwwroot/uploads/tenant-logos
+      - portal_keys:/var/lib/grocery-saas/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+      api:
+        condition: service_started
+
+volumes:
+  grocery_postgres:
+  portal_uploads:
+  portal_keys:
+  shop_uploads:
+  shop_keys:
+  customer_keys:

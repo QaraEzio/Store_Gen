@@ -1,0 +1,48 @@
+@page "/inventory"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+@inject AuthenticationStateProvider AuthState
+<PageTitle>Inventory · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">STOCK CONTROL</p><h1>Inventory</h1><p class="muted">Record every stock change and keep a reliable movement history.</p></div><button class="btn btn-primary" @onclick="() => OpenForm()">＋ Record movement</button></div>
+<div class="metric-grid inventory-metrics"><article class="metric-card"><div class="metric-icon icon-rose">!</div><div class="metric-label">Low-stock products</div><strong class="@(LowCount > 0 ? "text-alert" : "")">@LowCount</strong><div class="metric-foot"><span>At or below their alert threshold</span></div></article><article class="metric-card"><div class="metric-icon icon-slate">◌</div><div class="metric-label">Out of stock</div><strong>@OutCount</strong><div class="metric-foot"><span>Products with zero units available</span></div></article><article class="metric-card"><div class="metric-icon icon-amber">↕</div><div class="metric-label">Movement log</div><strong>@Movements.Count</strong><div class="metric-foot"><span>Latest @Movements.Count recorded changes</span></div></article></div>
+<section class="panel table-panel"><div class="panel-heading table-panel-heading"><div><p class="eyebrow">REORDER WATCH</p><h2>Products needing attention</h2></div><a class="table-action" href="/products">All products →</a></div>
+@if (Attention.Count == 0) { <div class="inline-empty">✓ &nbsp; All products are above their low-stock alerts.</div> }
+else { <div class="table-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Alert at</th><th></th></tr></thead><tbody>@foreach (var p in Attention) { <tr><td><strong>@p.Name</strong></td><td><span class="sku">@p.Sku</span></td><td><span class="stock-pill @(p.StockQuantity == 0 ? "stock-out" : "stock-low")">@p.StockQuantity @p.Unit</span></td><td>@p.LowStockThreshold</td><td><button class="table-action" @onclick="() => OpenForm(p.Id)">Add stock</button></td></tr> }</tbody></table></div> }
+</section>
+<section class="panel table-panel movement-panel"><div class="table-toolbar filter-toolbar"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Recent movements</h2></div><input class="field movement-search" placeholder="Search product or SKU…" @bind="Search" @bind:event="oninput" @bind:after="LoadMovementsAsync" /></div>
+@if (Movements.Count == 0) { <div class="inline-empty">No stock movements yet. Opening stock appears here when you add a product.</div> }
+else { <div class="table-scroll"><table><thead><tr><th>Product</th><th>Movement</th><th>Before</th><th>Change</th><th>After</th><th>Note</th><th>Date</th></tr></thead><tbody>@foreach (var row in Movements) { <tr><td><strong>@row.ProductName</strong><small class="cell-sub">@row.Sku</small></td><td><span class="badge @MovementBadge(row.Type)">@row.Type</span></td><td>@row.QuantityBefore</td><td class="@(row.QuantityChange > 0 ? "positive" : "negative")">@(row.QuantityChange > 0 ? "+" : "")@row.QuantityChange</td><td><strong>@row.QuantityAfter</strong></td><td>@(row.Note ?? "—")</td><td>@row.CreatedAtUtc.ToLocalTime().ToString("MMM d, h:mm tt")</td></tr> }</tbody></table></div> }
+</section>
+@if (ShowForm) { <div class="confirm-shade"><section class="confirm-card movement-card"><button class="modal-close" @onclick="CloseForm" aria-label="Close">×</button><p class="eyebrow">INVENTORY ENTRY</p><h2>Record a stock movement</h2><p class="muted">Each entry updates stock and adds an immutable line to the audit trail.</p>
+@if (FormError is not null) { <div class="alert alert-error">@FormError</div> }
+<EditForm Model="Draft" OnValidSubmit="SaveMovementAsync"><DataAnnotationsValidator /><div class="form-stack"><div><label class="label">Product</label><InputSelect class="field" @bind-Value="Draft.ProductId"><option value="">Choose a product</option>@foreach (var p in Products) { <option value="@p.Id">@p.Label</option> }</InputSelect></div><div><label class="label">Movement type</label><InputSelect class="field" @bind-Value="Draft.Type"><option value="@InventoryMovementType.Restock">Restock · add stock</option><option value="@InventoryMovementType.Sale">Sale · remove stock</option><option value="@InventoryMovementType.Adjustment">Adjustment · signed change</option></InputSelect></div><div><label class="label">Quantity change</label><InputNumber class="field" @bind-Value="Draft.Quantity" step="1" /><small class="field-hint">Use a positive quantity for restocks and a negative quantity for sales or downward adjustments.</small></div><div><label class="label">Note <span class="optional">Optional</span></label><InputText class="field" @bind-Value="Draft.Note" placeholder="e.g. Weekly supplier delivery" /></div><div class="form-actions"><button type="button" class="btn btn-soft" @onclick="CloseForm">Cancel</button><button class="btn btn-primary" type="submit" disabled="@Saving">@(Saving ? "Saving…" : "Save movement")</button></div></div></EditForm></section></div> }
+@code {
+    private List<ProductRow> AllProducts = [];
+    private List<ProductRow> Attention = [];
+    private List<InventoryRow> Movements = [];
+    private List<SelectOption> Products = [];
+    private string Search = "";
+    private bool ShowForm, Saving;
+    private string? FormError;
+    private int LowCount => AllProducts.Count(p => p.StockQuantity > 0 && p.StockQuantity <= p.LowStockThreshold);
+    private int OutCount => AllProducts.Count(p => p.StockQuantity == 0);
+    private MovementDraft Draft = new();
+    protected override async Task OnInitializedAsync() {
+        AllProducts = (await Shop.GetProductsAsync()).ToList(); Attention = AllProducts.Where(p => p.StockQuantity == 0 || p.StockQuantity <= p.LowStockThreshold).ToList();
+        Products = (await Shop.GetProductOptionsAsync()).ToList(); await LoadMovementsAsync();
+    }
+    private async Task LoadMovementsAsync() => Movements = (await Shop.GetInventoryMovementsAsync(Search)).ToList();
+    private async Task OpenForm(Guid? productId = null) { Draft = new MovementDraft { ProductId = productId ?? Guid.Empty, Type = InventoryMovementType.Restock, Quantity = 1 }; FormError = null; ShowForm = true; await Task.CompletedTask; }
+    private void CloseForm() { ShowForm = false; FormError = null; }
+    private async Task SaveMovementAsync() {
+        Saving = true; FormError = null;
+        try { var quantity = Draft.Type == InventoryMovementType.Sale ? -Math.Abs(Draft.Quantity) : Draft.Type == InventoryMovementType.Restock ? Math.Abs(Draft.Quantity) : Draft.Quantity;
+            var auth = await AuthState.GetAuthenticationStateAsync(); var rawId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value; Guid? actorId = Guid.TryParse(rawId, out var userId) ? userId : null;
+            await Shop.RecordMovementAsync(Draft.ProductId, Draft.Type, quantity, Draft.Note, actorId); CloseForm();
+            AllProducts = (await Shop.GetProductsAsync()).ToList(); Attention = AllProducts.Where(p => p.StockQuantity == 0 || p.StockQuantity <= p.LowStockThreshold).ToList(); await LoadMovementsAsync(); }
+        catch (Exception ex) { FormError = ex.Message; }
+        finally { Saving = false; }
+    }
+    private static string MovementBadge(InventoryMovementType type) => type switch { InventoryMovementType.Restock => "badge-green", InventoryMovementType.Sale => "badge-blue", _ => "badge-muted" };
+    private sealed class MovementDraft { public Guid ProductId { get; set; } public InventoryMovementType Type { get; set; } public int Quantity { get; set; } = 1; public string? Note { get; set; } }
+}

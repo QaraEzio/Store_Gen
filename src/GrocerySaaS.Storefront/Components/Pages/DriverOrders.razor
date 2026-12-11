@@ -1,0 +1,29 @@
+@page "/delivery"
+@page "/delivery/orders"
+@attribute [Authorize(Roles = RoleNames.DeliveryMan)]
+@inject OrderWorkflowService Orders
+@inject NavigationManager Navigation
+
+<PageTitle>My deliveries</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">DELIVERY WORKSPACE</p><h1>My deliveries</h1><p class="muted">Only orders assigned to your delivery account are shown.</p></div><button class="btn btn-soft" @onclick="LoadAsync">Refresh</button></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Loading) { <div class="loading-card">Loading your deliveries…</div> }
+else if (Rows.Count == 0) { <section class="panel empty-state"><div class="empty-icon">⌖</div><h2>All clear for now</h2><p>Your store will assign new deliveries here.</p></section> }
+else { <div class="driver-order-list">@foreach (var order in Rows) { <article class="panel driver-order-card"><div class="driver-order-top"><div><p class="eyebrow">@order.DeliveryAreaName</p><h2>@order.OrderNumber</h2></div><span class="badge @Badge(order.Status)">@CustomerOrderStatuses.Display(order.Status)</span></div><div class="driver-customer"><strong>@order.CustomerName</strong><a href="tel:@order.PhoneNumber">☎ @order.PhoneNumber</a></div><p class="driver-address">@order.AddressLine1@if (!string.IsNullOrWhiteSpace(order.AddressLine2)) { <span>, @order.AddressLine2</span>}<br/>@order.City@if (!string.IsNullOrWhiteSpace(order.Region)) { <span>, @order.Region</span>} @order.PostalCode · @order.Country</p><div class="driver-order-foot"><span>@order.ItemCount item(s) · <strong>@Money(order.Total)</strong> COD</span><span>@order.CreatedAtUtc.ToLocalTime().ToString("MMM d · h:mm tt")</span></div>@if (!string.IsNullOrWhiteSpace(order.FailureReason)) { <div class="notice-card"><span>!</span><p><strong>Last delivery attempt</strong><br/>@order.FailureReason</p></div> }<div class="driver-card-actions"><a class="btn btn-soft" href="/delivery/orders/@order.Id">Details & timeline</a>@if (order.Status == CustomerOrderStatuses.ReadyForPickup) { <button class="btn btn-primary" @onclick="() => UpdateAsync(order.Id, CustomerOrderStatuses.PickedUp)">Picked Up</button> }else if (order.Status == CustomerOrderStatuses.PickedUp) { <button class="btn btn-primary" @onclick="() => UpdateAsync(order.Id, CustomerOrderStatuses.Delivered)">Delivered</button><button class="btn btn-danger" @onclick="() => OpenFailure(order.Id)">Failed</button> }</div></article> }</div> }
+@if (FailureOrder is Guid failedId) { <div class="confirm-shade"><section class="confirm-card"><button class="modal-close" @onclick="CloseFailure">×</button><p class="eyebrow">DELIVERY EXCEPTION</p><h2>Why did delivery fail?</h2><p class="muted">Your store and the customer can see this reason in the order timeline.</p><textarea class="field" rows="4" maxlength="500" @bind="FailureReason" placeholder="For example: customer unavailable, address inaccessible…"></textarea>@if (Error is not null) { <div class="alert alert-error">@Error</div> }<div class="form-actions"><button class="btn btn-soft" @onclick="CloseFailure">Cancel</button><button class="btn btn-danger" @onclick="SubmitFailureAsync" disabled="@Busy">Record failure</button></div></section></div> }
+@code {
+    private List<DriverOrderRow> Rows = [];
+    private string? Error, FailureReason;
+    private Guid? FailureOrder;
+    private Guid DriverId;
+    private bool Loading = true, Busy;
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+    protected override async Task OnInitializedAsync() { var auth = await AuthenticationStateTask; DriverId = Guid.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : Guid.Empty; await LoadAsync(); }
+    private async Task LoadAsync() { Loading = true; Error = null; try { Rows = (await Orders.GetAssignedOrdersAsync(DriverId)).ToList(); } catch (Exception ex) { Error = ex.Message; } finally { Loading = false; } }
+    private async Task UpdateAsync(Guid orderId, string status) { Busy = true; Error = null; try { await Orders.ChangeDriverStatusAsync(DriverId, orderId, status, null); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } finally { Busy = false; } }
+    private void OpenFailure(Guid id) { FailureOrder = id; FailureReason = ""; Error = null; }
+    private void CloseFailure() { FailureOrder = null; FailureReason = null; }
+    private async Task SubmitFailureAsync() { if (FailureOrder is not Guid id) return; Busy = true; Error = null; try { await Orders.ChangeDriverStatusAsync(DriverId, id, CustomerOrderStatuses.Failed, FailureReason); CloseFailure(); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; } finally { Busy = false; } }
+    private static string Money(decimal amount) => $"{amount:N2}";
+    private static string Badge(string status) => status switch { CustomerOrderStatuses.Delivered => "badge-green", CustomerOrderStatuses.Cancelled or CustomerOrderStatuses.Failed => "badge-muted", CustomerOrderStatuses.ReadyForPickup => "badge-amber", _ => "badge-blue" };
+}

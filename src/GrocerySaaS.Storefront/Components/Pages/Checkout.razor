@@ -1,0 +1,92 @@
+@page "/checkout"
+@attribute [Authorize(Roles = RoleNames.Customer)]
+@inject CustomerStorefrontService Store
+@inject IPaymentService Payments
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Checkout</PageTitle>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><a href="/cart">Your bag</a><span>/</span><span>Checkout</span></div><span class="eyebrow">THE LAST LITTLE THING</span><h1>Let's get it <em>home.</em></h1><p>Double-check your doorstep and we’ll take it from here.</p></section>
+@if (Cart.Items.Count == 0)
+{
+    <div class="empty-state"><span>☼</span><h2>Your bag is empty.</h2><a href="/shop" class="button button-primary">Find something good</a></div>
+}
+else
+{
+    <section class="checkout-layout">
+        <div class="checkout-main">
+            <div class="checkout-step"><span class="step-number">01</span><div class="checkout-step-content"><div class="step-heading"><div><span class="eyebrow">WHERE TO?</span><h2>Delivery address</h2></div><a href="/account/addresses" class="text-link">Manage addresses <span>↗</span></a></div>
+                @if (Addresses.Count == 0) { <div class="empty-address checkout-no-address"><span>⌂</span><h3>We need a doorstep.</h3><p>Add an address and choose a delivery area to see availability.</p><a class="button button-outline" href="/account/addresses">Add a delivery address <span>→</span></a></div> }
+                else
+                {
+                    <div class="checkout-addresses">@foreach (var address in Addresses)
+                    {
+                        <label class="checkout-address @(SelectedAddressId == address.Id ? "chosen" : "")"><input type="radio" name="deliveryAddress" value="@address.Id" checked="@(SelectedAddressId == address.Id)" @onchange="() => SelectAddress(address.Id)"/><span class="radio-mark"></span><span class="checkout-address-text"><b>@address.Label @if (address.IsDefault) { <span class="default-pill">DEFAULT</span> }</b><span>@address.RecipientName · @address.PhoneNumber</span><small>@address.AddressLine1, @address.City, @address.Country</small><small class="area-label">Delivery area: @address.DeliveryAreaName</small></span><span class="address-fee">@StorefrontFormatting.Money(address.DeliveryFee, Brand?.Currency)</span></label>
+                    }</div>
+                }
+            </div>
+            </div>
+            <div class="checkout-step"><span class="step-number">02</span><div class="checkout-step-content"><span class="eyebrow">THE SIMPLE WAY</span><h2>Payment method</h2><label class="payment-choice @(PaymentMethod == CheckoutPaymentMethods.CashOnDelivery ? "selected" : "")"><input type="radio" name="paymentMethod" value="@CheckoutPaymentMethods.CashOnDelivery" checked="@(PaymentMethod == CheckoutPaymentMethods.CashOnDelivery)" @onchange="() => PaymentMethod = CheckoutPaymentMethods.CashOnDelivery"/><span class="payment-radio">@(PaymentMethod == CheckoutPaymentMethods.CashOnDelivery ? "✓" : "")</span><span class="cash-icon">▱</span><span><b>Cash on delivery</b><small>Pay your delivery person when your order arrives.</small></span><span class="cod-tag">COD</span></label><label class="payment-choice @(PaymentMethod == CheckoutPaymentMethods.Stripe ? "selected" : "")"><input type="radio" name="paymentMethod" value="@CheckoutPaymentMethods.Stripe" checked="@(PaymentMethod == CheckoutPaymentMethods.Stripe)" @onchange="() => PaymentMethod = CheckoutPaymentMethods.Stripe"/><span class="payment-radio">@(PaymentMethod == CheckoutPaymentMethods.Stripe ? "✓" : "")</span><span class="cash-icon">▣</span><span><b>Card · Stripe</b><small>Secure payment hosted by Stripe.</small></span><span class="cod-tag">CARD</span></label><p class="payment-caption">Your card details are entered on Stripe’s secure checkout page and are never stored by this store.</p></div></div>
+        </div>
+        <aside class="order-summary checkout-summary"><span class="eyebrow">JUST ONE MORE LOOK</span><h2>Your order</h2><div class="checkout-mini-items">@foreach (var item in Cart.Items) { <div class="mini-item"><span class="mini-qty">@item.Quantity</span><span>@item.ProductName</span><strong>@StorefrontFormatting.Money(item.LineTotal, Brand?.Currency)</strong></div> }</div><div class="coupon-entry"><label class="eyebrow" for="coupon-code">PROMO CODE</label><div><input id="coupon-code" class="field" maxlength="32" placeholder="Enter coupon code" @bind="CouponCode" @bind:event="oninput" @bind:after="ClearCouponPreview"/><button class="button button-outline" @onclick="ApplyCouponAsync" disabled="@(ApplyingCoupon || string.IsNullOrWhiteSpace(CouponCode) || SelectedAddressId is null)">@(ApplyingCoupon ? "Checking…" : "Apply")</button></div>@if (!string.IsNullOrWhiteSpace(CouponMessage)) { <small class="@(CouponQuote is null ? "coupon-error" : "coupon-success")">@CouponMessage</small> }</div><div class="summary-row"><span>Items subtotal</span><strong>@StorefrontFormatting.Money(Cart.Subtotal, Brand?.Currency)</strong></div>@if (CouponQuote is not null) { <div class="summary-row coupon-discount"><span>Coupon @CouponQuote.Code</span><strong>−@StorefrontFormatting.Money(CouponQuote.DiscountAmount, Brand?.Currency)</strong></div> }<div class="summary-row"><span>Delivery</span><strong>@StorefrontFormatting.Money(SelectedAddress?.DeliveryFee ?? 0m, Brand?.Currency)</strong></div>
+            @if (SelectedAddress is not null && Cart.Subtotal < SelectedAddress.MinimumOrderAmount) { <div class="form-error">A @StorefrontFormatting.Money(SelectedAddress.MinimumOrderAmount, Brand?.Currency) minimum applies to @SelectedAddress.DeliveryAreaName.</div> }
+            <div class="summary-total"><span>@(PaymentMethod == CheckoutPaymentMethods.Stripe ? "Total to pay" : "Total due on delivery")</span><strong>@StorefrontFormatting.Money(Cart.Subtotal - (CouponQuote?.DiscountAmount ?? 0m) + (SelectedAddress?.DeliveryFee ?? 0m), Brand?.Currency)</strong></div>
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage)) { <div class="form-error" role="alert">@ErrorMessage</div> }
+            <button class="button button-primary full-button place-order-button" @onclick="PlaceOrderAsync" disabled="@(Placing || SelectedAddress is null || Cart.Subtotal < (SelectedAddress?.MinimumOrderAmount ?? decimal.MaxValue))">@(Placing ? "Preparing checkout…" : PaymentMethod == CheckoutPaymentMethods.Stripe ? "Continue to secure card payment" : "Place cash-on-delivery order") <span>→</span></button>
+            <p class="terms-note">By placing your order, you agree to receive a delivery from @Brand?.Name. We’ll keep your details private.</p>
+        </aside>
+    </section>
+}
+
+@code {
+    private Guid CustomerId;
+    private StorefrontBrand? Brand;
+    private ShoppingCart Cart = ShoppingCart.Empty;
+    private List<CustomerAddressView> Addresses = [];
+    private Guid? SelectedAddressId;
+    private string? ErrorMessage;
+    private string CouponCode = "", AppliedCouponCode = "", CouponMessage = "";
+    private string PaymentMethod = CheckoutPaymentMethods.CashOnDelivery;
+    private CouponQuote? CouponQuote;
+    private bool Placing, ApplyingCoupon;
+    private CustomerAddressView? SelectedAddress => Addresses.SingleOrDefault(a => a.Id == SelectedAddressId);
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) CustomerId = id;
+        Brand = await Store.GetBrandAsync();
+        Cart = await Store.GetCartAsync(CustomerId);
+        Addresses = (await Store.GetAddressesAsync(CustomerId)).ToList();
+        SelectedAddressId = Addresses.FirstOrDefault(a => a.IsDefault)?.Id ?? Addresses.FirstOrDefault()?.Id;
+    }
+    private void SelectAddress(Guid id) { SelectedAddressId = id; ClearCouponPreview(); }
+    private void ClearCouponPreview() { CouponQuote = null; AppliedCouponCode = ""; CouponMessage = ""; }
+    private async Task ApplyCouponAsync()
+    {
+        if (SelectedAddressId is not Guid addressId) return;
+        ApplyingCoupon = true; CouponMessage = ""; CouponQuote = null; AppliedCouponCode = "";
+        try
+        {
+            CouponQuote = await Payments.PreviewCouponAsync(CustomerId, addressId, CouponCode.Trim());
+            AppliedCouponCode = CouponQuote?.Code ?? "";
+            CouponMessage = CouponQuote is null ? "Coupon could not be applied." : $"Applied {CouponQuote.Code} — you save {StorefrontFormatting.Money(CouponQuote.DiscountAmount, Brand?.Currency)}.";
+        }
+        catch (Exception ex) { CouponMessage = ex.Message; }
+        finally { ApplyingCoupon = false; }
+    }
+    private async Task PlaceOrderAsync()
+    {
+        if (SelectedAddressId is not Guid addressId) return;
+        Placing = true; ErrorMessage = null;
+        try
+        {
+            var successUrl = Navigation.BaseUri + "order-confirmation/__ORDER_ID__?payment=success&session_id={CHECKOUT_SESSION_ID}";
+            var cancelUrl = Navigation.BaseUri + "order-confirmation/__ORDER_ID__?payment=cancelled";
+            var order = await Payments.PlaceOrderAsync(CustomerId, addressId, PaymentMethod,
+                string.IsNullOrWhiteSpace(AppliedCouponCode) ? null : AppliedCouponCode, successUrl, cancelUrl);
+            if (!string.IsNullOrWhiteSpace(order.PaymentUrl)) Navigation.NavigateTo(order.PaymentUrl, forceLoad: true);
+            else Navigation.NavigateTo($"/order-confirmation/{order.OrderId}", forceLoad: true);
+        }
+        catch (Exception ex) { ErrorMessage = ex.Message; Placing = false; }
+    }
+}

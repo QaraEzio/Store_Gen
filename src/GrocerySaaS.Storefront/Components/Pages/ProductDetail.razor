@@ -1,0 +1,51 @@
+@page "/product/{Id:guid}"
+@inject CustomerStorefrontService Store
+@inject AuthenticationStateProvider AuthStateProvider
+@inject StorefrontUiState UiState
+@using System.Security.Claims
+
+@if (Product is null)
+{
+    <section class="empty-state product-missing"><span>☼</span><h1>We couldn't find that good thing.</h1><a href="/shop" class="button button-primary">Back to the market</a></section>
+}
+else
+{
+    <PageTitle>@Product.Name · @Brand?.Name</PageTitle>
+    <div class="breadcrumbs detail-crumb"><a href="/">Home</a><span>/</span><a href="/shop">The market</a><span>/</span><span>@Product.Name</span></div>
+    <section class="product-detail-shell">
+        <div class="detail-picture">@if (!string.IsNullOrWhiteSpace(Product.ImagePath)) { <img src="@Product.ImagePath" alt="@Product.Name" /> } else { <div class="product-placeholder detail-placeholder"><span>🥬</span></div> }<span class="detail-stamp">GOOD<br/>CHOICE</span></div>
+        <div class="detail-copy"><span class="eyebrow">@(Product.CategoryName?.ToUpperInvariant() ?? "MARKET FAVORITE")</span><h1>@Product.Name</h1><p class="detail-unit">A fresh pick from @Brand?.Name · Sold by @Product.Unit</p><div class="detail-price"><strong>@StorefrontFormatting.Money(Product.CurrentPrice, Brand?.Currency)</strong>@if (Product.DiscountPrice is not null) { <del>@StorefrontFormatting.Money(Product.Price, Brand?.Currency)</del><span class="sale-pill">A LITTLE DEAL</span> }</div><p class="detail-description">@Product.Description</p>
+            @if (Product.StockQuantity > 0)
+            {
+                <div class="detail-stock"><span class="stock-dot"></span> In stock — @Product.StockQuantity @Product.Unit available</div>
+                <div class="detail-add-row"><div class="quantity-control"><button @onclick="Decrease" aria-label="Decrease quantity">−</button><span>@Quantity</span><button @onclick="Increase" aria-label="Increase quantity">+</button></div><button class="button button-primary detail-add" @onclick="AddAsync">Add to bag <span>·</span> @StorefrontFormatting.Money(Product.CurrentPrice * Quantity, Brand?.Currency)</button></div>
+            }
+            else { <div class="sold-out-note">This one sold out for now. Check back after the next market run.</div> }
+            @if (!string.IsNullOrWhiteSpace(Notice)) { <div class="notice">@Notice</div> }
+            <div class="detail-perks"><div><span>✿</span><b>Thoughtfully sourced</b><small>From growers we know and trust</small></div><div><span>⌂</span><b>Delivered with care</b><small>Right to your neighborhood</small></div></div>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private StorefrontBrand? Brand;
+    private StoreProduct? Product;
+    private int Quantity = 1;
+    private string? Notice;
+    protected override async Task OnParametersSetAsync()
+    {
+        Brand = await Store.GetBrandAsync();
+        Product = await Store.GetProductAsync(Id);
+    }
+    private void Increase() { if (Product is not null) Quantity = Math.Min(99, Math.Min(Product.StockQuantity, Quantity + 1)); }
+    private void Decrease() => Quantity = Math.Max(1, Quantity - 1);
+    private async Task AddAsync()
+    {
+        if (Product is null) return;
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        Guid? customerId = Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) && user.IsInRole(RoleNames.Customer) ? id : null;
+        try { await Store.AddToCartAsync(customerId, Product.Id, Quantity); UiState.NotifyCartChanged(); Notice = "Added to your bag. Good choice."; }
+        catch (Exception ex) { Notice = ex.Message; }
+    }
+}

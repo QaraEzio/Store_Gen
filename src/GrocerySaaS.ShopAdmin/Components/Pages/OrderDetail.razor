@@ -1,0 +1,40 @@
+@page "/orders/{Id:guid}"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject OrderWorkflowService Orders
+@inject NavigationManager Navigation
+
+<PageTitle>@(Order is null ? "Order" : $"{Order.OrderNumber} · Shop admin")</PageTitle>
+@if (Loading) { <div class="loading-card">Loading order…</div> }
+else if (Order is null) { <section class="panel"><h1>Order not found</h1><p class="muted">This order is not available in the current store.</p><a class="btn btn-soft" href="/orders">Back to orders</a></section> }
+else {
+<div class="page-heading"><div><a class="back-link" href="/orders">← All orders</a><p class="eyebrow">ORDER DETAILS</p><h1>@Order.OrderNumber</h1><p class="muted">Placed @Order.CreatedAtUtc.ToLocalTime().ToString("MMMM d, yyyy · h:mm tt") · @Order.ItemCount item(s)</p></div><span class="badge @Badge(Order.Status)">@CustomerOrderStatuses.Display(Order.Status)</span></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+<div class="order-admin-grid"><main class="stack-panels">
+<section class="panel"><div class="panel-heading"><div><p class="eyebrow">FULFILLMENT</p><h2>Update order</h2></div></div>
+<div class="order-actions"><label class="field-stack"><span>Change status</span><select class="field" @bind="SelectedStatus">@foreach (var status in AllowedStatuses()) { <option value="@status">@CustomerOrderStatuses.Display(status)</option> }</select></label><label class="field-stack grow"><span>Internal note <small>(optional)</small></span><input class="field" maxlength="500" @bind="StatusNote" placeholder="Add a note to the order timeline" /></label><button class="btn btn-primary" @onclick="SaveStatusAsync" disabled="@Busy">Save status</button></div>
+@if (Order.Status is CustomerOrderStatuses.Pending or CustomerOrderStatuses.Confirmed or CustomerOrderStatuses.Preparing or CustomerOrderStatuses.ReadyForPickup or CustomerOrderStatuses.Failed) { <div class="assign-row"><label class="field-stack grow"><span>Assign delivery person</span><select class="field" @bind="SelectedDriver"><option value="">Unassigned</option>@foreach (var driver in Drivers) { <option value="@driver.Id">@driver.DisplayName · @driver.PhoneNumber</option> }</select></label><button class="btn btn-soft" @onclick="AssignAsync" disabled="@Busy">Save assignment</button></div> }
+@if (!string.IsNullOrWhiteSpace(Order.FailureReason)) { <div class="notice-card"><span>!</span><p><strong>Delivery failure</strong><br/>@Order.FailureReason</p></div> }</section>
+<section class="panel"><div class="panel-heading"><div><p class="eyebrow">ORDER CONTENTS</p><h2>Items</h2></div><strong>@Money(Order.Total)</strong></div><div class="order-lines">@foreach (var item in Order.Items) { <div class="order-line"><span class="order-quantity">@item.Quantity ×</span><div class="order-line-name"><strong>@item.ProductName</strong><small>@item.Unit · @Money(item.UnitPrice) each</small></div><strong>@Money(item.LineTotal)</strong></div> }</div><div class="summary-row"><span>Subtotal</span><strong>@Money(Order.Subtotal)</strong></div>@if (Order.DiscountAmount > 0) { <div class="summary-row"><span>Coupon @Order.CouponCode</span><strong>−@Money(Order.DiscountAmount)</strong></div> }<div class="summary-row"><span>Delivery</span><strong>@Money(Order.DeliveryFee)</strong></div><div class="summary-total"><span>Total</span><strong>@Money(Order.Total)</strong></div><p class="muted">Payment: @Order.PaymentMethod · @Order.PaymentStatus</p>@if (Order.Payments.Count > 0) { <div class="payment-attempt-list"><strong>Payment attempts</strong>@foreach (var payment in Order.Payments) { <div><span>@payment.Provider · @payment.Status</span><span>@Money(payment.Amount) @payment.Currency</span><small>@payment.CreatedAtUtc.ToLocalTime().ToString("MMM d · h:mm tt")</small></div> }</div> }</section>
+<section class="panel"><p class="eyebrow">ORDER TIMELINE</p><h2>Status history</h2>@if (Order.Timeline.Count == 0) { <p class="muted">No history recorded.</p> } else { <ol class="order-timeline">@foreach (var item in Order.Timeline.Reverse()) { <li><span class="timeline-dot"></span><div><div class="timeline-heading"><strong>@item.DisplayStatus</strong><time>@item.CreatedAtUtc.ToLocalTime().ToString("MMM d · h:mm tt")</time></div><p>@item.Note</p><small>@item.ActorName · @item.ActorRole</small></div></li> }</ol> }</section>
+</main><aside class="stack-panels"><section class="panel"><p class="eyebrow">CUSTOMER</p><h2>@Order.CustomerName</h2><p>@Order.CustomerEmail<br/>@(Order.CustomerPhone ?? "No account phone")</p></section><section class="panel"><p class="eyebrow">DELIVER TO</p><h2>@Order.RecipientName</h2><p>@Order.PhoneNumber<br/>@Order.AddressLine1@if (!string.IsNullOrWhiteSpace(Order.AddressLine2)) { <br/>@Order.AddressLine2 }<br/>@Order.City@if (!string.IsNullOrWhiteSpace(Order.Region)) { <span>, @Order.Region</span>} @Order.PostalCode<br/>@Order.Country</p><span class="badge badge-muted">@Order.DeliveryAreaName</span></section></aside></div>
+}
+@code {
+    [Parameter] public Guid Id { get; set; }
+    private OrderAdminDetail? Order;
+    private List<OrderDeliveryManOption> Drivers = [];
+    private string SelectedStatus = "", SelectedDriver = "", StatusNote = "";
+    private string? Error;
+    private bool Loading = true, Busy;
+    protected override async Task OnParametersSetAsync() { await ReloadAsync(); }
+    private async Task ReloadAsync() { Loading = true; Error = null; try { Order = await Orders.GetAdminOrderAsync(Id); Drivers = (await Orders.GetActiveDeliveryMenAsync()).ToList(); if (Order is not null) { SelectedStatus = Order.Status; SelectedDriver = Order.DeliveryManId?.ToString() ?? ""; } } catch (Exception ex) { Error = ex.Message; } finally { Loading = false; } }
+    private IEnumerable<string> AllowedStatuses() { if (Order is null) return []; var allowed = Order.Status switch { CustomerOrderStatuses.Pending => new[] { CustomerOrderStatuses.Confirmed, CustomerOrderStatuses.Cancelled }, CustomerOrderStatuses.Confirmed => new[] { CustomerOrderStatuses.Preparing, CustomerOrderStatuses.Cancelled }, CustomerOrderStatuses.Preparing => new[] { CustomerOrderStatuses.ReadyForPickup, CustomerOrderStatuses.Cancelled }, CustomerOrderStatuses.ReadyForPickup => new[] { CustomerOrderStatuses.Cancelled }, CustomerOrderStatuses.Failed => new[] { CustomerOrderStatuses.Preparing, CustomerOrderStatuses.ReadyForPickup, CustomerOrderStatuses.Cancelled }, _ => Array.Empty<string>() }; return new[] { Order.Status }.Concat(allowed); }
+    private async Task SaveStatusAsync() { await RunAsync(async () => { Order = await Orders.ChangeAdminStatusAsync(Id, SelectedStatus, CurrentActorId(), StatusNote); StatusNote = ""; }); }
+    private async Task AssignAsync() { await RunAsync(async () => { Order = await Orders.AssignDeliveryManAsync(Id, Guid.TryParse(SelectedDriver, out var id) ? id : null, CurrentActorId()); }); }
+    // Actor identity is supplied by the authenticated circuit's principal below.
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; } = default!;
+    private Guid _actorId;
+    private Guid CurrentActorId() => _actorId;
+    private async Task RunAsync(Func<Task> operation) { Busy = true; Error = null; try { var auth = await AuthenticationStateTask; _actorId = Guid.TryParse(auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : Guid.Empty; await operation(); } catch (Exception ex) { Error = ex.Message; } finally { Busy = false; } }
+    private static string Money(decimal amount) => $"{amount:N2}";
+    private static string Badge(string status) => status switch { CustomerOrderStatuses.Delivered => "badge-green", CustomerOrderStatuses.Cancelled or CustomerOrderStatuses.Failed => "badge-muted", CustomerOrderStatuses.Pending => "badge-amber", _ => "badge-blue" };
+}

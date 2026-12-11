@@ -1,0 +1,64 @@
+@page "/order-confirmation/{Id:guid}"
+@attribute [Authorize(Roles = RoleNames.Customer)]
+@inject CustomerStorefrontService Store
+@inject IPaymentService Payments
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+@if (Loading)
+{
+    <div class="loading-state"><span class="loading-dot"></span> Tying up the details…</div>
+}
+else if (Order is null)
+{
+    <section class="empty-state"><span>☼</span><h1>We couldn't find that order.</h1><p>Check your account or reach out to the market.</p><a href="/" class="button button-primary">Back to the market</a></section>
+}
+else
+{
+    <PageTitle>Order @Order.OrderNumber confirmed</PageTitle>
+    <section class="confirmation-page"><div class="confirmation-hero"><span class="confirmation-check">✓</span><span class="eyebrow">THAT'S A WRAP</span><h1>Good things<br/><em>are on their way.</em></h1><p>Thanks for bringing @Brand?.Name into your kitchen. We’ve got your order and will take it from here.</p><div class="order-number-chip"><span>ORDER NUMBER</span><b>@Order.OrderNumber</b><button @onclick="CopyOrderNumber" title="Copy order number">▢</button></div><small class="copy-note">@CopyMessage</small></div>
+        <div class="confirmation-details"><div class="confirmation-card"><span class="eyebrow">IN THE BAG</span><h2>Your order</h2>@foreach (var item in Order.Items) { <div class="confirm-line"><span>@item.Quantity ×</span><span>@item.ProductName <small>· @item.Unit</small></span><strong>@StorefrontFormatting.Money(item.LineTotal, Brand?.Currency)</strong></div> }<div class="summary-row"><span>Items subtotal</span><strong>@StorefrontFormatting.Money(Order.Subtotal, Brand?.Currency)</strong></div>@if (Order.DiscountAmount > 0) { <div class="summary-row coupon-discount"><span>Coupon @Order.CouponCode</span><strong>−@StorefrontFormatting.Money(Order.DiscountAmount, Brand?.Currency)</strong></div> }<div class="summary-row"><span>Delivery</span><strong>@StorefrontFormatting.Money(Order.DeliveryFee, Brand?.Currency)</strong></div><div class="summary-total"><span>Total to pay</span><strong>@StorefrontFormatting.Money(Order.Total, Brand?.Currency)</strong></div>@if (Order.PaymentMethod == CheckoutPaymentMethods.CashOnDelivery) { <div class="cod-confirm"><span>▱</span><div><b>Cash on delivery</b><small>Have the total ready when your neighbor arrives.</small></div></div> } else { <div class="cod-confirm"><span>▣</span><div><b>Card payment · @Order.PaymentStatus</b><small>Your payment is verified securely by Stripe.</small></div></div> }</div>
+            <div class="confirmation-card delivery-card"><span class="eyebrow">WE'RE HEADING TO</span><h2>@Order.RecipientName</h2><p>@Order.AddressLine1@if (!string.IsNullOrWhiteSpace(Order.AddressLine2)) { <br/>@Order.AddressLine2 }<br/>@Order.City@if (!string.IsNullOrWhiteSpace(Order.Region)) { <span>, @Order.Region</span>} @Order.PostalCode<br/>@Order.Country</p><span class="delivery-chip">@Order.DeliveryAreaName · @Order.PhoneNumber</span><div class="order-status"><span class="status-dot"></span><span><b>Order received</b><small>We’ll get your good things ready.</small></span><span class="status-pill">@Order.Status</span></div></div></div>
+        <div class="confirmation-footer"><p>Need a hand? Call or message the market.</p><a href="/orders/@Order.Id/tracking" class="button button-soft">Track your order <span>→</span></a><a href="/orders/@Order.Id/invoice.pdf" class="button button-outline">Download invoice PDF <span>↓</span></a>@if (CanRetryPayment) { <button class="button button-primary" @onclick="RetryPaymentAsync" disabled="@Retrying">@(Retrying ? "Opening secure payment…" : "Try card payment again") <span>→</span></button> }@if (!string.IsNullOrWhiteSpace(PaymentError)) { <small class="coupon-error">@PaymentError</small> }<a href="/" class="button button-primary">Back to the market <span>↗</span></a></div>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "payment")] public string? PaymentResult { get; set; }
+    private bool Loading = true, Retrying;
+    private string? PaymentError;
+    private bool CanRetryPayment => Order is not null && Order.PaymentMethod == CheckoutPaymentMethods.Stripe &&
+        Order.PaymentStatus != "Paid" && (Order.PaymentStatus is PaymentStatuses.Failed or PaymentStatuses.Expired || PaymentResult == "cancelled");
+    private Guid CustomerId;
+    private StorefrontBrand? Brand;
+    private OrderReceipt? Order;
+    private string CopyMessage = "";
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) CustomerId = id;
+        Brand = await Store.GetBrandAsync();
+        Order = await Store.GetOrderReceiptAsync(CustomerId, Id);
+        Loading = false;
+    }
+    private async Task RetryPaymentAsync()
+    {
+        if (Order is null) return;
+        Retrying = true; PaymentError = null;
+        try
+        {
+            var successUrl = Navigation.BaseUri + $"order-confirmation/{Order.Id}?payment=success&session_id={{CHECKOUT_SESSION_ID}}";
+            var cancelUrl = Navigation.BaseUri + $"order-confirmation/{Order.Id}?payment=cancelled";
+            var url = await Payments.RetryStripePaymentAsync(CustomerId, Order.Id, successUrl, cancelUrl);
+            Navigation.NavigateTo(url, forceLoad: true);
+        }
+        catch (Exception ex) { PaymentError = ex.Message; Retrying = false; }
+    }
+    private async Task CopyOrderNumber()
+    {
+        try { await JS.InvokeVoidAsync("navigator.clipboard.writeText", Order?.OrderNumber ?? ""); CopyMessage = "Copied"; }
+        catch (JSException) { CopyMessage = "Order number saved here for you"; }
+    }
+}

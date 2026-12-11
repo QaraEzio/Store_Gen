@@ -1,0 +1,17 @@
+# Local credentials and environment overrides
+.env
+**/.keys/
+
+# .NET generated files
+**/bin/
+**/obj/
+**/TestResults/
+**/node_modules/
+**/wwwroot/uploads/*
+*.user
+*.suo
+
+# Editors / OS
+.vs/
+.vscode/
+.DS_Store

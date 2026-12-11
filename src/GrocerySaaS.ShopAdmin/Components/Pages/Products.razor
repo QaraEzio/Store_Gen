@@ -1,0 +1,27 @@
+@page "/products"
+@attribute [Authorize(Policy = "ShopAdminOnly")]
+@inject ShopAdminService Shop
+<PageTitle>Products · Shop admin</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">YOUR CATALOG</p><h1>Products</h1><p class="muted">Manage product details, prices, photos and low-stock alerts.</p></div><a class="btn btn-primary" href="/products/new">＋ Add product</a></div>
+@if (Error is not null) { <div class="alert alert-error">@Error</div> }
+@if (Stats is not null && Stats.ProductCount >= Stats.MaxProducts) { <div class="alert alert-warn"><strong>Plan limit reached.</strong> You have @Stats.ProductCount of @Stats.MaxProducts active products. Ask your platform administrator to increase your limit.</div> }
+<div class="panel table-panel"><div class="table-toolbar filter-toolbar"><div class="search-box"><span>⌕</span><input class="field" placeholder="Search by product or SKU…" @bind="Search" @bind:event="oninput" @bind:after="LoadAsync" /></div><select class="field category-filter" @bind="CategoryFilter" @bind:after="LoadAsync"><option value="">All categories</option>@foreach (var c in Categories) { <option value="@c.Id">@c.Label</option> }</select><span class="muted">@Rows.Count item(s)</span></div>
+@if (Rows.Count == 0) { <div class="empty-state"><div class="empty-icon">▣</div><h2>@(string.IsNullOrWhiteSpace(Search) ? "Your products start here" : "No matching products")</h2><p>@(string.IsNullOrWhiteSpace(Search) ? "Add an item to your catalog with a clear name, price, unit and stock threshold." : "Try a different product name, SKU, or category filter.")</p>@if (string.IsNullOrWhiteSpace(Search)) { <a class="btn btn-primary" href="/products/new">Create a product</a> }</div> }
+else { <div class="table-scroll"><table><thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Price</th><th>Stock</th><th>Alert at</th><th></th></tr></thead><tbody>
+@foreach (var row in Rows) { <tr><td><div class="product-cell"><img class="table-thumb product-thumb" src="@(row.ImagePath ?? "/images/product-placeholder.svg")" alt="" onerror="this.style.display='none'" /><span><strong>@row.Name</strong><small>@row.ImageCount photo(s) · @row.Unit</small></span></div></td><td><span class="sku">@row.Sku</span></td><td>@row.CategoryName</td><td><strong>@PriceLabel(row.DiscountPrice ?? row.Price)</strong>@if (row.DiscountPrice is not null) { <small class="old-price">@PriceLabel(row.Price)</small> }</td><td><span class="stock-pill @(row.StockQuantity == 0 ? "stock-out" : row.StockQuantity <= row.LowStockThreshold ? "stock-low" : "stock-good")">@row.StockQuantity</span></td><td>@row.LowStockThreshold</td><td class="actions"><a class="table-action" href="/products/@row.Id">Edit</a><button class="table-action danger-text" @onclick="() => Deleting = row">Delete</button></td></tr> }
+</tbody></table></div> }
+</div>
+@if (Deleting is not null) { <div class="confirm-shade"><section class="confirm-card"><p class="eyebrow">ARCHIVE PRODUCT</p><h2>Remove “@Deleting.Name”?</h2><p class="muted">The product will be soft-deleted and hidden from the active catalog. Its stock movement history remains.</p><div class="form-actions"><button class="btn btn-soft" @onclick="() => Deleting = null">Keep product</button><button class="btn btn-danger" @onclick="DeleteAsync">Archive product</button></div></section></div> }
+@code {
+    private List<ProductRow> Rows = [];
+    private List<SelectOption> Categories = [];
+    private ShopDashboard? Stats;
+    private ProductRow? Deleting;
+    private string Search = "";
+    private string CategoryFilter = "";
+    private string? Error;
+    protected override async Task OnInitializedAsync() { Stats = await Shop.GetDashboardAsync(); Categories = (await Shop.GetCategoryOptionsAsync()).ToList(); await LoadAsync(); }
+    private async Task LoadAsync() { Guid? category = Guid.TryParse(CategoryFilter, out var id) ? id : null; Rows = (await Shop.GetProductsAsync(Search, category)).ToList(); }
+    private string PriceLabel(decimal value) => $"{value:N2} {Stats?.Currency ?? "USD"}";
+    private async Task DeleteAsync() { try { if (Deleting is not null) await Shop.DeleteProductAsync(Deleting.Id); Deleting = null; Stats = await Shop.GetDashboardAsync(); await LoadAsync(); } catch (Exception ex) { Error = ex.Message; Deleting = null; } }
+}

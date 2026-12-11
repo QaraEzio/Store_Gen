@@ -1,0 +1,64 @@
+@page "/"
+@page "/dashboard"
+@attribute [Authorize(Policy = "PlatformSuperAdmin")]
+@inject DashboardService DashboardData
+
+<PageTitle>Platform dashboard · MarketPilot</PageTitle>
+<div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-forest-700">Overview</p>
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Good morning, admin</h1>
+        <p class="mt-2 text-sm text-slate-500">A clear view of your grocery platform at a glance.</p>
+    </div>
+    <a href="/stores/new" class="btn-primary"><span class="mr-2 text-lg leading-none">+</span>Create a store</a>
+</div>
+
+@if (_loading)
+{
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><div class="panel h-32 animate-pulse bg-slate-100"></div><div class="panel h-32 animate-pulse bg-slate-100"></div><div class="panel h-32 animate-pulse bg-slate-100"></div><div class="panel h-32 animate-pulse bg-slate-100"></div></div>
+}
+else if (_stats is not null)
+{
+    <section class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard Title="Total stores" Value="@_stats.TotalStores" Detail="Across all subscription plans" Icon="▤" Tone="forest" />
+        <StatCard Title="Active stores" Value="@_stats.ActiveStores" Detail="Currently accepting customers" Icon="✓" Tone="green" />
+        <StatCard Title="Pending invites" Value="@_stats.PendingInvitations" Detail="Shopkeepers yet to set a password" Icon="✉" Tone="amber" />
+        <StatCard Title="Subscriptions" Value="@_stats.TotalPlans" Detail="Plans available to stores" Icon="◇" Tone="blue" />
+    </section>
+
+    <section class="mt-7 grid gap-5 xl:grid-cols-[1.4fr_.9fr]">
+        <div class="panel overflow-hidden">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div><h2 class="font-bold text-slate-900">Store health</h2><p class="mt-1 text-xs text-slate-500">Current tenant status</p></div>
+                <a href="/stores" class="text-xs font-bold text-forest-700 hover:text-forest-900">View all stores →</a>
+            </div>
+            <div class="grid gap-4 p-6 sm:grid-cols-2">
+                <div class="rounded-2xl bg-emerald-50 p-5"><div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Active</span><span class="grid h-8 w-8 place-items-center rounded-xl bg-white text-emerald-700">✓</span></div><p class="mt-4 text-3xl font-extrabold text-emerald-900">@_stats.ActiveStores</p><p class="mt-1 text-xs text-emerald-700">stores live</p></div>
+                <div class="rounded-2xl bg-amber-50 p-5"><div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-wider text-amber-700">Suspended</span><span class="grid h-8 w-8 place-items-center rounded-xl bg-white text-amber-700">Ⅱ</span></div><p class="mt-4 text-3xl font-extrabold text-amber-900">@_stats.SuspendedStores</p><p class="mt-1 text-xs text-amber-700">stores paused</p></div>
+            </div>
+        </div>
+        <div class="panel p-6">
+            <div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-forest-50 text-lg text-forest-700">✦</span><div><h2 class="font-bold text-slate-900">Quick actions</h2><p class="mt-1 text-xs text-slate-500">Common platform tasks</p></div></div>
+            <div class="mt-5 space-y-3">
+                <a href="/stores/new" class="group flex items-center justify-between rounded-xl border border-slate-100 p-4 transition hover:border-forest-200 hover:bg-forest-50/60"><span><span class="block text-sm font-semibold text-slate-800">Onboard a shopkeeper</span><span class="mt-1 block text-xs text-slate-500">Create a tenant and send its admin invite</span></span><span class="text-slate-400 group-hover:text-forest-700">→</span></a>
+                <a href="/plans" class="group flex items-center justify-between rounded-xl border border-slate-100 p-4 transition hover:border-forest-200 hover:bg-forest-50/60"><span><span class="block text-sm font-semibold text-slate-800">Review subscription plans</span><span class="mt-1 block text-xs text-slate-500">Adjust limits and included features</span></span><span class="text-slate-400 group-hover:text-forest-700">→</span></a>
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    <div class="mt-8 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Dashboard data could not be loaded. Refresh the page or check the database connection.</div>
+}
+
+@code {
+    private DashboardStats? _stats;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _stats = await DashboardData.GetStatsAsync(); }
+        catch { _stats = null; }
+        finally { _loading = false; }
+    }
+}

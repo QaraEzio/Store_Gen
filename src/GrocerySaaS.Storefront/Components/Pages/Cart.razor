@@ -14,7 +14,7 @@
 }
 else if (Basket.Items.Count == 0)
 {
-    <section class="empty-state cart-empty"><div class="empty-bag">♧</div><h2>Your bag's feeling a little light.</h2><p>There's plenty of good stuff waiting in the market.</p><a href="/shop" class="button button-primary">Fill your bag <span>↗</span></a></section>
+    <section class="empty-state cart-empty"><div class="empty-bag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8.5h14l1 12H4l1-12Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg></div><h2>Your bag is empty.</h2><p>Browse the market to find what you need.</p><a href="/shop" class="button button-primary">Shop all groceries <span>→</span></a></section>
 }
 else
 {
@@ -23,14 +23,14 @@ else
             @foreach (var item in Basket.Items)
             {
                 <article class="cart-line">
-                    <a href="/product/@item.ProductId" class="cart-line-photo">@if (!string.IsNullOrWhiteSpace(item.ImagePath)) { <img src="@item.ImagePath" alt="@item.ProductName" loading="lazy" /> } else { <span>🥬</span> }</a>
+                    <a href="/product/@item.ProductId" class="cart-line-photo">@if (!string.IsNullOrWhiteSpace(item.ImagePath)) { <img src="@item.ImagePath" alt="@item.ProductName" loading="lazy" /> } else { <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V23m0 0C15 22 11 16 11 7c8 0 13 4 13 16Zm0 0c0-8 5-14 14-14 0 8-5 14-14 14Z"/></svg> }</a>
                     <div class="cart-line-info"><a href="/product/@item.ProductId" class="cart-product-name">@item.ProductName</a><small>Per @item.Unit</small><span class="cart-line-price">@StorefrontFormatting.Money(item.UnitPrice, Brand?.Currency) each</span>@if (item.Quantity > item.StockQuantity) { <span class="stock-warning">Only @item.StockQuantity in stock</span> }</div>
                     <div class="cart-quantity"><button @onclick="() => ChangeQuantityAsync(item, item.Quantity - 1)" aria-label="Decrease @item.ProductName">−</button><span>@item.Quantity</span><button @onclick="() => ChangeQuantityAsync(item, item.Quantity + 1)" aria-label="Increase @item.ProductName" disabled="@(item.Quantity >= item.StockQuantity)">+</button></div>
                     <strong class="cart-line-total">@StorefrontFormatting.Money(item.LineTotal, Brand?.Currency)</strong>
                     <button class="remove-link" @onclick="() => RemoveAsync(item.ProductId)" aria-label="Remove @item.ProductName">×</button>
                 </article>
             }
-            <div class="cart-reassurance"><span>✳</span><span><b>Good things come to those who shop local.</b><small>Your order supports the growers and makers we love.</small></span></div>
+            <div class="cart-reassurance"><span class="cart-reassurance-icon" aria-hidden="true">✓</span><span><b>Checkout is secure.</b><small>Your order details are confirmed before you place your order.</small></span></div>
         </div>
         <aside class="order-summary"><span class="eyebrow">A LITTLE CHECK-IN</span><h2>Order summary</h2><div class="summary-row"><span>Items (@Basket.ItemCount)</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div><div class="summary-row"><span>Delivery</span><span class="muted">Calculated at checkout</span></div><div class="summary-total"><span>Subtotal</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div>
             @if (CustomerId is null)

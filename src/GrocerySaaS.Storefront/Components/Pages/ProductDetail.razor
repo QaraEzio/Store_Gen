@@ -6,14 +6,23 @@
 
 @if (Product is null)
 {
-    <section class="empty-state product-missing"><span>☼</span><h1>We couldn't find that good thing.</h1><a href="/shop" class="button button-primary">Back to the market</a></section>
+    <section class="empty-state product-missing"><span class="empty-symbol" aria-hidden="true">!</span><h1>We couldn't find that product.</h1><a href="/shop" class="button button-primary">Back to the market</a></section>
 }
 else
 {
     <PageTitle>@Product.Name · @Brand?.Name</PageTitle>
     <div class="breadcrumbs detail-crumb"><a href="/">Home</a><span>/</span><a href="/shop">The market</a><span>/</span><span>@Product.Name</span></div>
     <section class="product-detail-shell">
-        <div class="detail-picture">@if (!string.IsNullOrWhiteSpace(Product.ImagePath)) { <img src="@Product.ImagePath" alt="@Product.Name" /> } else { <div class="product-placeholder detail-placeholder"><span>🥬</span></div> }<span class="detail-stamp">GOOD<br/>CHOICE</span></div>
+        <div class="detail-picture">
+            @if (!string.IsNullOrWhiteSpace(Product.ImagePath))
+            {
+                <img src="@Product.ImagePath" alt="@Product.Name" />
+            }
+            else
+            {
+                <div class="product-placeholder detail-placeholder" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 40V23m0 0C15 22 11 16 11 7c8 0 13 4 13 16Zm0 0c0-8 5-14 14-14 0 8-5 14-14 14Z"/></svg></div>
+            }
+        </div>
         <div class="detail-copy"><span class="eyebrow">@(Product.CategoryName?.ToUpperInvariant() ?? "MARKET FAVORITE")</span><h1>@Product.Name</h1><p class="detail-unit">A fresh pick from @Brand?.Name · Sold by @Product.Unit</p><div class="detail-price"><strong>@StorefrontFormatting.Money(Product.CurrentPrice, Brand?.Currency)</strong>@if (Product.DiscountPrice is not null) { <del>@StorefrontFormatting.Money(Product.Price, Brand?.Currency)</del><span class="sale-pill">A LITTLE DEAL</span> }</div><p class="detail-description">@Product.Description</p>
             @if (Product.StockQuantity > 0)
             {
@@ -22,7 +31,7 @@ else
             }
             else { <div class="sold-out-note">This one sold out for now. Check back after the next market run.</div> }
             @if (!string.IsNullOrWhiteSpace(Notice)) { <div class="notice">@Notice</div> }
-            <div class="detail-perks"><div><span>✿</span><b>Thoughtfully sourced</b><small>From growers we know and trust</small></div><div><span>⌂</span><b>Delivered with care</b><small>Right to your neighborhood</small></div></div>
+            <div class="detail-perks"><div><span aria-hidden="true">✓</span><b>Thoughtfully sourced</b><small>Selected for your everyday shop</small></div><div><span aria-hidden="true">→</span><b>Delivered to you</b><small>Choose your delivery address at checkout</small></div></div>
         </div>
     </section>
 }

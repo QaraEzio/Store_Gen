@@ -6,7 +6,7 @@
 
 @if (Product is null)
 {
-    <section class="empty-state product-missing"><span class="empty-symbol" aria-hidden="true">!</span><h1>We couldn't find that product.</h1><a href="/shop" class="button button-primary">Back to the market</a></section>
+    <section class="empty-state product-missing"><span class="empty-symbol" aria-hidden="true">!</span><h1>We couldn't find that product.</h1><a href="/shop" class="button button-primary">Shop all groceries</a></section>
 }
 else
 {
@@ -23,11 +23,11 @@ else
                 <div class="product-placeholder detail-placeholder" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 40V23m0 0C15 22 11 16 11 7c8 0 13 4 13 16Zm0 0c0-8 5-14 14-14 0 8-5 14-14 14Z"/></svg></div>
             }
         </div>
-        <div class="detail-copy"><span class="eyebrow">@(Product.CategoryName?.ToUpperInvariant() ?? "MARKET FAVORITE")</span><h1>@Product.Name</h1><p class="detail-unit">A fresh pick from @Brand?.Name · Sold by @Product.Unit</p><div class="detail-price"><strong>@StorefrontFormatting.Money(Product.CurrentPrice, Brand?.Currency)</strong>@if (Product.DiscountPrice is not null) { <del>@StorefrontFormatting.Money(Product.Price, Brand?.Currency)</del><span class="sale-pill">A LITTLE DEAL</span> }</div><p class="detail-description">@Product.Description</p>
+        <div class="detail-copy"><span class="eyebrow">@(Product.CategoryName?.ToUpperInvariant() ?? "PRODUCT DETAILS")</span><h1>@Product.Name</h1><p class="detail-unit">Sold by @Brand?.Name · Price per @Product.Unit</p><div class="detail-price"><strong>@StorefrontFormatting.Money(Product.CurrentPrice, Brand?.Currency)</strong>@if (Product.DiscountPrice is not null) { <del>@StorefrontFormatting.Money(Product.Price, Brand?.Currency)</del><span class="sale-pill">SALE</span> }</div><p class="detail-description">@Product.Description</p>
             @if (Product.StockQuantity > 0)
             {
                 <div class="detail-stock"><span class="stock-dot"></span> In stock — @Product.StockQuantity @Product.Unit available</div>
-                <div class="detail-add-row"><div class="quantity-control"><button @onclick="Decrease" aria-label="Decrease quantity">−</button><span>@Quantity</span><button @onclick="Increase" aria-label="Increase quantity">+</button></div><button class="button button-primary detail-add" @onclick="AddAsync">Add to bag <span>·</span> @StorefrontFormatting.Money(Product.CurrentPrice * Quantity, Brand?.Currency)</button></div>
+                <div class="detail-add-row"><div class="quantity-control"><button @onclick="Decrease" aria-label="Decrease quantity">−</button><span>@Quantity</span><button @onclick="Increase" aria-label="Increase quantity">+</button></div><button class="button button-primary detail-add" @onclick="AddAsync">Add to cart <span>·</span> @StorefrontFormatting.Money(Product.CurrentPrice * Quantity, Brand?.Currency)</button></div>
             }
             else { <div class="sold-out-note">This one sold out for now. Check back after the next market run.</div> }
             @if (!string.IsNullOrWhiteSpace(Notice)) { <div class="notice">@Notice</div> }
@@ -54,7 +54,7 @@ else
         if (Product is null) return;
         var user = (await AuthStateProvider.GetAuthenticationStateAsync()).User;
         Guid? customerId = Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) && user.IsInRole(RoleNames.Customer) ? id : null;
-        try { await Store.AddToCartAsync(customerId, Product.Id, Quantity); UiState.NotifyCartChanged(); Notice = "Added to your bag. Good choice."; }
+        try { await Store.AddToCartAsync(customerId, Product.Id, Quantity); UiState.NotifyCartChanged(); Notice = "Added to cart."; }
         catch (Exception ex) { Notice = ex.Message; }
     }
 }

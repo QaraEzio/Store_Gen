@@ -5,21 +5,21 @@
 @inject StorefrontUiState UiState
 @inject NavigationManager Navigation
 
-<PageTitle>Your bag</PageTitle>
-<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Your bag</span></div><span class="eyebrow">A GOOD THING IN PROGRESS</span><h1>Your bag<span>.</span></h1><p>A few good things for your table.</p></section>
+<PageTitle>Shopping cart</PageTitle>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Shopping cart</span></div><span class="eyebrow">REVIEW YOUR ITEMS</span><h1>Shopping cart</h1><p>Review your items and quantities before checkout.</p></section>
 
 @if (Loading)
 {
-    <div class="loading-state"><span class="loading-dot"></span> Gathering your good things…</div>
+    <div class="loading-state"><span class="loading-dot"></span> Loading your cart…</div>
 }
 else if (Basket.Items.Count == 0)
 {
-    <section class="empty-state cart-empty"><div class="empty-bag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8.5h14l1 12H4l1-12Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg></div><h2>Your bag is empty.</h2><p>Browse the market to find what you need.</p><a href="/shop" class="button button-primary">Shop all groceries <span>→</span></a></section>
+    <section class="empty-state cart-empty"><div class="empty-bag" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8.5h14l1 12H4l1-12Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg></div><h2>Your cart is empty.</h2><p>Browse the market to find what you need.</p><a href="/shop" class="button button-primary">Continue shopping <span>→</span></a></section>
 }
 else
 {
     <section class="cart-layout">
-        <div class="cart-lines"><div class="cart-lines-head"><span>YOUR PICKS <b>@Basket.ItemCount</b></span><a href="/shop" class="text-link">Keep browsing <span>→</span></a></div>
+        <div class="cart-lines"><div class="cart-lines-head"><span>YOUR ITEMS <b>@Basket.ItemCount</b></span><a href="/shop" class="text-link">Continue shopping <span>→</span></a></div>
             @foreach (var item in Basket.Items)
             {
                 <article class="cart-line">
@@ -32,9 +32,9 @@ else
             }
             <div class="cart-reassurance"><span class="cart-reassurance-icon" aria-hidden="true">✓</span><span><b>Checkout is secure.</b><small>Your order details are confirmed before you place your order.</small></span></div>
         </div>
-        <aside class="order-summary"><span class="eyebrow">A LITTLE CHECK-IN</span><h2>Order summary</h2><div class="summary-row"><span>Items (@Basket.ItemCount)</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div><div class="summary-row"><span>Delivery</span><span class="muted">Calculated at checkout</span></div><div class="summary-total"><span>Subtotal</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div>
+        <aside class="order-summary"><span class="eyebrow">SUMMARY</span><h2>Order summary</h2><div class="summary-row"><span>Items (@Basket.ItemCount)</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div><div class="summary-row"><span>Delivery</span><span class="muted">Calculated at checkout</span></div><div class="summary-total"><span>Subtotal</span><strong>@StorefrontFormatting.Money(Basket.Subtotal, Brand?.Currency)</strong></div>
             @if (CustomerId is null)
-            { <button class="button button-primary full-button" @onclick="SignInToCheckout">Sign in to checkout <span>→</span></button><p class="summary-small">Your bag will be here when you return.</p> }
+            { <button class="button button-primary full-button" @onclick="SignInToCheckout">Sign in to checkout <span>→</span></button><p class="summary-small">Your cart will be saved when you sign in.</p> }
             else { <a class="button button-primary full-button" href="/checkout">Continue to checkout <span>→</span></a> }
             <div class="payment-note"><span>▱</span><span>Pay simply and safely with<br/><b>Cash on delivery</b></span></div>
         </aside>

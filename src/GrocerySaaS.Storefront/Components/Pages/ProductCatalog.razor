@@ -3,13 +3,13 @@
 @inject CustomerStorefrontService Store
 @inject NavigationManager Navigation
 
-<PageTitle>@(CurrentCategory?.Name ?? "Shop the market")</PageTitle>
+<PageTitle>@(CurrentCategory?.Name ?? "Shop all groceries")</PageTitle>
 
 <section class="catalog-head">
-    <div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "The market")</span></div>
-    <span class="eyebrow">A LITTLE SOMETHING FOR EVERY TABLE</span>
-    <h1>@(CurrentCategory?.Name ?? "Shop the market")<em>.</em></h1>
-    <p>Good ingredients, everyday favorites, and the little things that make a meal.</p>
+    <div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "Shop")</span></div>
+    <span class="eyebrow">GROCERY AISLES</span>
+    <h1>@(CurrentCategory?.Name ?? "Shop all groceries")</h1>
+    <p>Search the market or browse a department to find what you need.</p>
 </section>
 
 <div class="catalog-shell">
@@ -36,19 +36,19 @@
         <div class="catalog-toolbar">
             <div class="search-box">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-                <input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Find something good…" aria-label="Search products" />
+                <input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Search products, brands, or keywords" aria-label="Search products" />
                 <button type="button" aria-label="Search" @onclick="LoadProductsAsync"><span aria-hidden="true">↗</span></button>
             </div>
             <label class="sort-control"><span>Sort by</span><select @bind="Sort" @bind:after="LoadProductsAsync" aria-label="Sort products"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
         </div>
-        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "good thing" : "good things") to choose from</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" type="button" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
+        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "product found" : "products found")</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" type="button" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
         @if (Products.Count > 0)
         {
             <div class="product-grid">@foreach (var product in Products) { <ProductCard Product="product" Currency="@CurrencyCode" /> }</div>
         }
         else
         {
-            <div class="empty-state"><span aria-hidden="true">☼</span><h2>No good things found just yet.</h2><p>Try a different search or browse another department.</p><a href="/shop" class="button button-primary">See everything</a></div>
+            <div class="empty-state"><span class="empty-symbol" aria-hidden="true">0</span><h2>No products found</h2><p>Adjust your search or choose a different department.</p><a href="/shop" class="button button-primary">Clear filters</a></div>
         }
     </div>
 </div>

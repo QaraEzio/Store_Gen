@@ -8,11 +8,11 @@
 <div class="store-shell" style="--brand:@(Brand?.PrimaryColor ?? "#245c45");--brand-soft:@(Brand?.SecondaryColor ?? "#e5b86a")">
     <div class="announcement">
         <span class="announcement-mark" aria-hidden="true">✦</span>
-        <span>Fresh finds from your neighborhood market.</span>
-        <a href="/shop">Explore the market <b aria-hidden="true">→</b></a>
+        <span>Good groceries for your everyday.</span>
+        <a href="/shop">Shop the market <b aria-hidden="true">→</b></a>
     </div>
 
-    <header class="site-header">
+    <header class="site-header @(DriverSignedIn ? "driver-header" : "")">
         <a href="/" class="wordmark" aria-label="@(Brand?.Name ?? "Market") home">
             @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath))
             {
@@ -25,6 +25,16 @@
             <span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span>
         </a>
 
+        @if (!DriverSignedIn)
+        {
+            <form class="header-search" action="/shop" method="get" role="search">
+                <label class="visually-hidden" for="store-search">Search products</label>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="store-search" type="search" name="q" placeholder="Search groceries, brands, and more" />
+                <button type="submit">Search</button>
+            </form>
+        }
+
         <nav class="main-nav" aria-label="Main navigation">
             @if (DriverSignedIn)
             {
@@ -34,7 +44,8 @@
             {
                 <a href="/shop">Shop all</a>
                 <a href="/#departments">Departments</a>
-                <a href="/#our-story">Our story</a>
+                <a href="/shop?sort=newest">New arrivals</a>
+                <a href="/#our-story">Our market</a>
             }
         </nav>
 
@@ -59,9 +70,9 @@
                         <span class="action-label">Sign out</span>
                     </a>
                 }
-                <a class="bag-link" href="/cart" aria-label="Shopping bag, @CartCount items">
+                <a class="bag-link" href="/cart" aria-label="Shopping cart, @CartCount items">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14l1 12H4l1-12Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
-                    <span class="action-label">Bag</span>
+                    <span class="action-label">Cart</span>
                     <b class="bag-count">@CartCount</b>
                 </a>
             }
@@ -83,7 +94,7 @@
                 }
                 <span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span>
             </a>
-            <p>Good food, close to home.<br />A better kind of everyday.</p>
+            <p>Groceries, everyday essentials, and local favorites.</p>
             <nav class="footer-links" aria-label="Footer navigation">
                 <a href="/shop">Shop the market</a>
                 @if (!DriverSignedIn)
@@ -92,7 +103,7 @@
                     <a href="@(SignedIn ? "/account/addresses" : SignInHref)">@(SignedIn ? "Your account" : "Sign in")</a>
                 }
             </nav>
-            <a href="/shop" class="footer-cta">Fill your basket <span aria-hidden="true">↗</span></a>
+            <a href="/shop" class="footer-cta">Shop all groceries <span aria-hidden="true">→</span></a>
         </div>
         <div class="footer-bottom">
             <span>© @DateTime.Now.Year @(Brand?.Name ?? "Your Market")</span>

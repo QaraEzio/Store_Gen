@@ -6,10 +6,10 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Checkout</PageTitle>
-<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><a href="/cart">Your bag</a><span>/</span><span>Checkout</span></div><span class="eyebrow">THE LAST LITTLE THING</span><h1>Let's get it <em>home.</em></h1><p>Double-check your doorstep and we’ll take it from here.</p></section>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><a href="/cart">Shopping cart</a><span>/</span><span>Checkout</span></div><span class="eyebrow">CHECKOUT</span><h1>Delivery and payment</h1><p>Choose a delivery address and payment method to place your order.</p></section>
 @if (Cart.Items.Count == 0)
 {
-    <div class="empty-state"><span>☼</span><h2>Your bag is empty.</h2><a href="/shop" class="button button-primary">Find something good</a></div>
+    <div class="empty-state"><span class="empty-symbol" aria-hidden="true">!</span><h2>Your cart is empty.</h2><a href="/shop" class="button button-primary">Continue shopping</a></div>
 }
 else
 {

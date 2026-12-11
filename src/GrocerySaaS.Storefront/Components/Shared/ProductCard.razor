@@ -15,7 +15,7 @@
                 <svg viewBox="0 0 48 48"><path d="M24 40V23m0 0C15 22 11 16 11 7c8 0 13 4 13 16Zm0 0c0-8 5-14 14-14 0 8-5 14-14 14Z"/></svg>
             </div>
         }
-        @if (Product.DiscountPrice is not null) { <span class="sale-pill">MARKET DEAL</span> }
+        @if (Product.DiscountPrice is not null) { <span class="sale-pill">SALE</span> }
         @if (!Product.IsAvailable) { <span class="sold-out-pill">SOLD OUT</span> }
     </a>
     <div class="product-meta">
@@ -27,7 +27,7 @@
                 <strong>@StorefrontFormatting.Money(Product.CurrentPrice, Currency)</strong>
                 @if (Product.DiscountPrice is not null) { <del>@StorefrontFormatting.Money(Product.Price, Currency)</del> }
             </div>
-            <button class="add-button" type="button" @onclick="AddAsync" disabled="@(!Product.IsAvailable)" aria-label="Add @Product.Name to bag">
+            <button class="add-button" type="button" @onclick="AddAsync" disabled="@(!Product.IsAvailable)" aria-label="Add @Product.Name to cart">
                 <span aria-hidden="true">+</span><span class="add-button-label">Add</span>
             </button>
         </div>
@@ -49,7 +49,7 @@
         {
             await Store.AddToCartAsync(customerId, Product.Id);
             UiState.NotifyCartChanged();
-            Notice = "Added to your bag";
+            Notice = "Added to cart";
         }
         catch (Exception ex) { Notice = ex.Message; }
     }

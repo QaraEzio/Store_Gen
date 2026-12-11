@@ -5,17 +5,51 @@
 
 <PageTitle>@(CurrentCategory?.Name ?? "Shop the market")</PageTitle>
 
-<section class="catalog-head"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "The market")</span></div><span class="eyebrow">A LITTLE SOMETHING FOR EVERY TABLE</span><h1>@(CurrentCategory?.Name ?? "Shop the market")<em>.</em></h1><p>Good ingredients, everyday favorites, and the little things that make a meal.</p></section>
+<section class="catalog-head">
+    <div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "The market")</span></div>
+    <span class="eyebrow">A LITTLE SOMETHING FOR EVERY TABLE</span>
+    <h1>@(CurrentCategory?.Name ?? "Shop the market")<em>.</em></h1>
+    <p>Good ingredients, everyday favorites, and the little things that make a meal.</p>
+</section>
 
 <div class="catalog-shell">
-    <aside class="catalog-sidebar"><span class="eyebrow">DEPARTMENTS</span><a class="side-category @(CategoryId is null ? "selected" : "")" href="/shop">Everything <span>→</span></a>@foreach (var category in Categories) { <a class="side-category @(CategoryId == category.Id ? "selected" : "")" href="/category/@category.Id">@category.Name <span>@category.ProductCount</span></a> }
-        <div class="filter-block"><span class="eyebrow">PRICE RANGE</span><label>From <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MinPrice" /></span></label><label>To <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MaxPrice" /></span></label><button class="text-link filter-apply" @onclick="LoadProductsAsync">Apply <span>→</span></button></div>
+    <aside class="catalog-sidebar" aria-label="Browse and filter products">
+        <div class="sidebar-title"><span class="eyebrow">DEPARTMENTS</span><a href="/shop">View all</a></div>
+        <nav class="sidebar-categories" aria-label="Product departments">
+            <a class="side-category @(CategoryId is null ? "selected" : "")" href="/shop" aria-current="@(CategoryId is null ? "page" : null)">Everything <span>→</span></a>
+            @foreach (var category in Categories)
+            {
+                <a class="side-category @(CategoryId == category.Id ? "selected" : "")" href="/category/@category.Id" aria-current="@(CategoryId == category.Id ? "page" : null)">@category.Name <span>@category.ProductCount</span></a>
+            }
+        </nav>
+        <div class="filter-block">
+            <span class="eyebrow">PRICE RANGE</span>
+            <div class="price-fields">
+                <label>From <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MinPrice" aria-label="Minimum price" /></span></label>
+                <label>To <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MaxPrice" aria-label="Maximum price" /></span></label>
+                <button class="text-link filter-apply" type="button" @onclick="LoadProductsAsync">Apply <span aria-hidden="true">→</span></button>
+            </div>
+        </div>
     </aside>
+
     <div class="catalog-main">
-        <div class="catalog-toolbar"><div class="search-box"><span>⌕</span><input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Find something good…" aria-label="Search products"/><button aria-label="Search" @onclick="LoadProductsAsync">↗</button></div><label class="sort-control"><span>Sort by</span><select @bind="Sort" @bind:after="LoadProductsAsync"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label></div>
-        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "good thing" : "good things") to choose from</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
-        @if (Products.Count > 0) { <div class="product-grid">@foreach (var product in Products) { <ProductCard Product="product" Currency="@CurrencyCode" /> }</div> }
-        else { <div class="empty-state"><span>☼</span><h2>No good things found just yet.</h2><p>Try a different search or browse another department.</p><a href="/shop" class="button button-primary">See everything</a></div> }
+        <div class="catalog-toolbar">
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                <input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Find something good…" aria-label="Search products" />
+                <button type="button" aria-label="Search" @onclick="LoadProductsAsync"><span aria-hidden="true">↗</span></button>
+            </div>
+            <label class="sort-control"><span>Sort by</span><select @bind="Sort" @bind:after="LoadProductsAsync" aria-label="Sort products"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
+        </div>
+        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "good thing" : "good things") to choose from</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" type="button" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
+        @if (Products.Count > 0)
+        {
+            <div class="product-grid">@foreach (var product in Products) { <ProductCard Product="product" Currency="@CurrencyCode" /> }</div>
+        }
+        else
+        {
+            <div class="empty-state"><span aria-hidden="true">☼</span><h2>No good things found just yet.</h2><p>Try a different search or browse another department.</p><a href="/shop" class="button button-primary">See everything</a></div>
+        }
     </div>
 </div>
 

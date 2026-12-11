@@ -6,23 +6,92 @@
 @inject NavigationManager Navigation
 
 <div class="store-shell" style="--brand:@(Brand?.PrimaryColor ?? "#245c45");--brand-soft:@(Brand?.SecondaryColor ?? "#e5b86a")">
-    <div class="announcement"><span>✦</span> A little closer to good food. <a href="/shop">Shop seasonal picks <b>→</b></a></div>
+    <div class="announcement">
+        <span class="announcement-mark" aria-hidden="true">✦</span>
+        <span>Fresh finds from your neighborhood market.</span>
+        <a href="/shop">Explore the market <b aria-hidden="true">→</b></a>
+    </div>
+
     <header class="site-header">
         <a href="/" class="wordmark" aria-label="@(Brand?.Name ?? "Market") home">
-            @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath)) { <img src="@Brand.LogoPath" alt="" class="brand-logo" /> }
-            else { <span class="brand-spark">✳</span> }
+            @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath))
+            {
+                <img src="@Brand.LogoPath" alt="" class="brand-logo" />
+            }
+            else
+            {
+                <span class="brand-spark" aria-hidden="true">✳</span>
+            }
             <span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span>
         </a>
-        <nav class="main-nav" aria-label="Main navigation">@if (DriverSignedIn) { <a href="/delivery">My deliveries</a> } else { <a href="/shop">Shop</a><a href="/shop#departments">Departments</a><a href="/#our-story">Our story</a> }</nav>
+
+        <nav class="main-nav" aria-label="Main navigation">
+            @if (DriverSignedIn)
+            {
+                <a href="/delivery">My deliveries</a>
+            }
+            else
+            {
+                <a href="/shop">Shop all</a>
+                <a href="/#departments">Departments</a>
+                <a href="/#our-story">Our story</a>
+            }
+        </nav>
+
         <div class="header-actions">
-            @if (DriverSignedIn) { <a class="icon-link account-link" href="/delivery"><span class="person-icon">⌖</span><span class="action-label">Delivery workspace</span></a> }
-            else { <a class="icon-link account-link" href="@(SignedIn ? "/account/addresses" : SignInHref)" aria-label="Your account"><span class="person-icon">♙</span><span class="action-label">@(SignedIn ? "Account" : "Sign in")</span></a><a class="bag-link" href="/cart" aria-label="Shopping bag, @CartCount items"><span class="bag-icon">♧</span><span class="action-label">Bag</span><b class="bag-count">@CartCount</b></a> }
+            @if (DriverSignedIn)
+            {
+                <a class="icon-link account-link" href="/delivery" aria-label="Delivery workspace">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.2"/></svg>
+                    <span class="action-label">Delivery workspace</span>
+                </a>
+            }
+            else
+            {
+                <a class="icon-link account-link" href="@(SignedIn ? "/account/addresses" : SignInHref)" aria-label="@(SignedIn ? "Your account" : "Sign in to your account")">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>
+                    <span class="action-label">@(SignedIn ? "Account" : "Sign in")</span>
+                </a>
+                <a class="bag-link" href="/cart" aria-label="Shopping bag, @CartCount items">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14l1 12H4l1-12Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+                    <span class="action-label">Bag</span>
+                    <b class="bag-count">@CartCount</b>
+                </a>
+            }
         </div>
     </header>
+
     <main>@Body</main>
+
     <footer class="site-footer">
-        <div class="footer-top"><a href="/" class="wordmark footer-mark"><span class="brand-spark">✳</span><span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span></a><p>Good food, grown close.<br/>A better kind of everyday.</p><a href="/shop" class="footer-cta">Fill your basket <span>↗</span></a></div>
-        <div class="footer-bottom"><span>© @DateTime.Now.Year @(Brand?.Name ?? "Your Market")</span><span>Thoughtfully sourced. Happily delivered.</span><a href="mailto:@(Brand?.ContactPhone ?? "hello@example.com")">Questions? Get in touch</a></div>
+        <div class="footer-top">
+            <a href="/" class="wordmark footer-mark" aria-label="@(Brand?.Name ?? "Market") home">
+                @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath))
+                {
+                    <img src="@Brand.LogoPath" alt="" class="brand-logo" />
+                }
+                else
+                {
+                    <span class="brand-spark" aria-hidden="true">✳</span>
+                }
+                <span>@(Brand?.Name ?? "Good Neighbor")<small>YOUR NEIGHBORHOOD MARKET</small></span>
+            </a>
+            <p>Good food, close to home.<br />A better kind of everyday.</p>
+            <nav class="footer-links" aria-label="Footer navigation">
+                <a href="/shop">Shop the market</a>
+                @if (!DriverSignedIn)
+                {
+                    <a href="/#our-story">Our story</a>
+                    <a href="@(SignedIn ? "/account/addresses" : SignInHref)">@(SignedIn ? "Your account" : "Sign in")</a>
+                }
+            </nav>
+            <a href="/shop" class="footer-cta">Fill your basket <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="footer-bottom">
+            <span>© @DateTime.Now.Year @(Brand?.Name ?? "Your Market")</span>
+            <span>Thoughtfully sourced. Happily delivered.</span>
+            <a href="@ContactHref">@(string.IsNullOrWhiteSpace(Brand?.ContactPhone) ? "Questions? Visit the market" : "Questions? Call the market")</a>
+        </div>
     </footer>
 </div>
 
@@ -34,6 +103,15 @@
     private ShoppingCart Basket = ShoppingCart.Empty;
     private string SignInHref => Basket.Items.Count == 0 ? "/account/login" :
         $"/account/login?returnUrl={Uri.EscapeDataString("/cart?items=" + string.Join(',', Basket.Items.Select(i => $"{i.ProductId}:{i.Quantity}")))}";
+    private string ContactHref
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Brand?.ContactPhone)) return "/shop";
+            var phone = new string(Brand.ContactPhone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+            return string.IsNullOrWhiteSpace(phone) ? "/shop" : $"tel:{phone}";
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

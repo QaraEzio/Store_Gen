@@ -23,7 +23,7 @@ else
             @foreach (var item in Basket.Items)
             {
                 <article class="cart-line">
-                    <a href="/product/@item.ProductId" class="cart-line-photo">@if (!string.IsNullOrWhiteSpace(item.ImagePath)) { <img src="@item.ImagePath" alt="@item.ProductName" loading="lazy" /> } else { <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V23m0 0C15 22 11 16 11 7c8 0 13 4 13 16Zm0 0c0-8 5-14 14-14 0 8-5 14-14 14Z"/></svg> }</a>
+                    <a href="/product/@item.ProductId" class="cart-line-photo">@if (!string.IsNullOrWhiteSpace(item.ImagePath)) { <img src="@item.ImagePath" alt="@item.ProductName" loading="lazy" /> } else { <span aria-hidden="true">@CartEmoji(item.ProductName)</span> }</a>
                     <div class="cart-line-info"><a href="/product/@item.ProductId" class="cart-product-name">@item.ProductName</a><small>Per @item.Unit</small><span class="cart-line-price">@StorefrontFormatting.Money(item.UnitPrice, Brand?.Currency) each</span>@if (item.Quantity > item.StockQuantity) { <span class="stock-warning">Only @item.StockQuantity in stock</span> }</div>
                     <div class="cart-quantity"><button @onclick="() => ChangeQuantityAsync(item, item.Quantity - 1)" aria-label="Decrease @item.ProductName">−</button><span>@item.Quantity</span><button @onclick="() => ChangeQuantityAsync(item, item.Quantity + 1)" aria-label="Increase @item.ProductName" disabled="@(item.Quantity >= item.StockQuantity)">+</button></div>
                     <strong class="cart-line-total">@StorefrontFormatting.Money(item.LineTotal, Brand?.Currency)</strong>
@@ -88,5 +88,21 @@ else
         var pairs = string.Join(',', Basket.Items.Select(i => $"{i.ProductId}:{i.Quantity}"));
         var returnUrl = "/cart?items=" + Uri.EscapeDataString(pairs);
         Navigation.NavigateTo($"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+
+    private static string CartEmoji(string productName)
+    {
+        var value = productName.ToLowerInvariant();
+        if (value.Contains("tomato")) return "🍅";
+        if (value.Contains("orange")) return "🍊";
+        if (value.Contains("lemon")) return "🍋";
+        if (value.Contains("egg")) return "🥚";
+        if (value.Contains("butter")) return "🧈";
+        if (value.Contains("honey")) return "🍯";
+        if (value.Contains("granola")) return "🥣";
+        if (value.Contains("coffee") || value.Contains("brew")) return "☕";
+        if (value.Contains("bread") || value.Contains("sourdough")) return "🥖";
+        if (value.Contains("bake") || value.Contains("focaccia")) return "🥐";
+        return "🥬";
     }
 }

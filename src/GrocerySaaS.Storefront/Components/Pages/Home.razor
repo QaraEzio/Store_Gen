@@ -9,68 +9,84 @@
 }
 else
 {
-    <section class="hero-wrap" aria-labelledby="home-hero-title">
-        <div class="hero-copy">
-            <span class="hero-promo-label"><span aria-hidden="true">✦</span> YOUR NEIGHBORHOOD MARKET</span>
-            <h1 id="home-hero-title">Everything for your weekly shop.</h1>
-            <p>Fresh produce, pantry essentials, and local favorites—all easy to browse in one place.</p>
-            <div class="hero-actions">
-                <a class="button button-primary" href="/shop">Shop groceries <span aria-hidden="true">→</span></a>
-                <a class="hero-secondary-link" href="/#departments">Browse departments</a>
-            </div>
-            <div class="hero-points"><span>✓ Thoughtful selection</span><span>✓ Convenient local delivery</span></div>
-        </div>
-        <div class="hero-visual">
-            <img src="/images/market-hero.jpg" alt="Fresh vegetables, bread, and seasonal produce" fetchpriority="high" />
-            <div class="hero-image-caption"><b>FRESH FROM THE MARKET</b><span>Good ingredients for every day</span></div>
-        </div>
-    </section>
+    <section class="home-shopping-layout" aria-label="Shop the market">
+        <aside class="home-department-nav">
+            <div class="home-department-heading"><span>Shop by category</span><a href="/shop">View all</a></div>
+            @if (Categories.Count == 0)
+            {
+                <a class="department-link" href="/shop"><span class="department-icon">🛍️</span><span>All groceries</span><b aria-hidden="true">›</b></a>
+            }
+            else
+            {
+                @foreach (var category in Categories.Take(8))
+                {
+                    <a class="department-link" href="/category/@category.Id">
+                        <span class="department-icon" aria-hidden="true">@CategoryEmoji(category.Name)</span>
+                        <span>@category.Name</span>
+                        <b aria-hidden="true">›</b>
+                    </a>
+                }
+            }
+            <a class="department-link department-link-all" href="/shop"><span class="department-icon" aria-hidden="true">＋</span><span>All departments</span><b aria-hidden="true">→</b></a>
+        </aside>
 
-    <section class="promise-strip" aria-label="Shopping benefits">
-        <div><span class="promise-icon" aria-hidden="true">01</span><span><b>Fresh selection</b><small>Seasonal produce and everyday favorites</small></span></div>
-        <div><span class="promise-icon" aria-hidden="true">02</span><span><b>Easy to shop</b><small>Find what you need, all in one place</small></span></div>
-        <div><span class="promise-icon" aria-hidden="true">03</span><span><b>Delivered locally</b><small>Choose a delivery address at checkout</small></span></div>
+        <div class="home-main-content">
+            <section class="hero-wrap" aria-labelledby="home-hero-title">
+                <div class="hero-copy">
+                    <span class="hero-promo-label"><span aria-hidden="true">✦</span> FRESH FROM THE MARKET</span>
+                    <h1 id="home-hero-title">Fresh groceries<br />for every day.</h1>
+                    <p>Produce, pantry staples, and neighborhood favorites—all easy to browse in one place.</p>
+                    <div class="hero-actions">
+                        <a class="button button-primary" href="/shop">Shop now <span aria-hidden="true">→</span></a>
+                        <a class="hero-secondary-link" href="/#departments">Explore categories</a>
+                    </div>
+                    <div class="hero-points"><span>✓ Thoughtful selection</span><span>✓ Convenient local delivery</span></div>
+                </div>
+                <div class="hero-visual">
+                    <img src="/images/market-hero.jpg" alt="Fresh vegetables, bread, and seasonal produce" fetchpriority="high" />
+                    <div class="hero-image-caption"><b>MARKET FRESH</b><span>Good ingredients for your week</span></div>
+                </div>
+            </section>
+
+            <nav class="quick-category-row" id="departments" aria-label="Popular departments">
+                @foreach (var category in Categories.Take(6))
+                {
+                    <a href="/category/@category.Id"><span aria-hidden="true">@CategoryEmoji(category.Name)</span><b>@category.Name</b></a>
+                }
+            </nav>
+        </div>
     </section>
 
     @if (Deals.Count > 0)
     {
-        <section class="section-block deals-section">
+        <section class="section-block deals-section" id="deals">
             <div class="section-heading">
-                <div><span class="eyebrow">SAVINGS AT THE MARKET</span><h2>On sale now</h2></div>
-                <a class="text-link" href="/shop">Shop all <span aria-hidden="true">→</span></a>
+                <div><span class="eyebrow">SPECIAL OFFERS</span><h2>Today's best deals</h2></div>
+                <a class="text-link" href="/shop">Shop all groceries <span aria-hidden="true">→</span></a>
             </div>
             <div class="product-grid">@foreach (var product in Deals) { <ProductCard Product="product" Currency="@Brand.Currency" /> }</div>
         </section>
     }
 
-    <section class="section-block category-section" id="departments">
-        <div class="section-heading">
-            <div><span class="eyebrow">SHOP BY DEPARTMENT</span><h2>What are you looking for?</h2></div>
-            <a class="text-link" href="/shop">View all <span aria-hidden="true">→</span></a>
-        </div>
-        @if (Categories.Count == 0)
-        {
-            <div class="empty-note">Departments are getting ready. Check back soon.</div>
-        }
-        else
-        {
-            <div class="category-row">
-                @foreach (var (category, index) in Categories.Select((c, i) => (c, i)))
-                {
-                    <a class="category-tile tone-@((index % 5) + 1)" href="/category/@category.Id">
-                        <span class="category-art" aria-hidden="true">@CategoryEmoji(category.Name)</span>
-                        <span class="category-tile-copy"><span class="category-label">@category.Name</span><small>@category.ProductCount @(category.ProductCount == 1 ? "item" : "items")</small></span>
-                        <span class="category-arrow" aria-hidden="true">→</span>
-                    </a>
-                }
-            </div>
-        }
+    <section class="promo-grid" aria-label="Shop more from the market">
+        <a class="promo-card promo-card-produce" href="/shop?sort=newest">
+            <span class="eyebrow">FRESH PICKS</span>
+            <h2>Make more of<br />what's in season.</h2>
+            <span class="promo-card-link">Shop fresh <b aria-hidden="true">→</b></span>
+            <span class="promo-art" aria-hidden="true">🥑🍊</span>
+        </a>
+        <a class="promo-card promo-card-pantry" href="/shop">
+            <span class="eyebrow">EVERYDAY ESSENTIALS</span>
+            <h2>Stock up on<br />the good stuff.</h2>
+            <span class="promo-card-link">Shop the pantry <b aria-hidden="true">→</b></span>
+            <span class="promo-art" aria-hidden="true">🥫🫙</span>
+        </a>
     </section>
 
     <section class="section-block featured-section">
         <div class="section-heading">
-            <div><span class="eyebrow">NEW TO THE MARKET</span><h2>New arrivals</h2></div>
-            <a class="text-link" href="/shop?sort=newest">Shop all new arrivals <span aria-hidden="true">→</span></a>
+            <div><span class="eyebrow">JUST ADDED</span><h2>New arrivals</h2></div>
+            <a class="text-link" href="/shop?sort=newest">See all <span aria-hidden="true">→</span></a>
         </div>
         @if (Featured.Count > 0)
         {
@@ -91,12 +107,6 @@ else
             <a class="text-link" href="/shop">Start shopping <span aria-hidden="true">→</span></a>
         </div>
     </section>
-
-    <section class="newsletter-band">
-        <div><span class="eyebrow">READY WHEN YOU ARE</span><h2>Stock up for the week.</h2></div>
-        <p>Browse the aisles and put together your next order.</p>
-        <a href="/shop" class="button button-primary">Shop all groceries <span aria-hidden="true">→</span></a>
-    </section>
 }
 
 @code {
@@ -110,8 +120,8 @@ else
         Brand = await Store.GetBrandAsync();
         Categories = await Store.GetCategoriesAsync();
         var products = await Store.GetProductsAsync(sort: "newest");
-        Featured = products.Take(4).ToArray();
-        Deals = products.Where(product => product.DiscountPrice is not null).Take(4).ToArray();
+        Featured = products.Take(5).ToArray();
+        Deals = products.Where(product => product.DiscountPrice is not null).Take(5).ToArray();
     }
 
     private static string CategoryEmoji(string value) => value.ToLowerInvariant() switch

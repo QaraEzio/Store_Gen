@@ -5,18 +5,25 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject NavigationManager Navigation
 
-<div class="store-shell" style="--brand:@(Brand?.PrimaryColor ?? "#245c45");--brand-soft:@(Brand?.SecondaryColor ?? "#e5b86a")">
+<div class="store-shell" style="--brand:@(Brand?.PrimaryColor ?? "#246a45");--brand-soft:@(Brand?.SecondaryColor ?? "#f4d96f")">
     <div class="announcement">
         <span class="announcement-mark" aria-hidden="true">✦</span>
-        <span>Good groceries for your everyday.</span>
-        <a href="/shop">Shop the market <b aria-hidden="true">→</b></a>
+        <span>Fresh groceries and neighborhood favorites.</span>
+        @if (!string.IsNullOrWhiteSpace(Brand?.ContactPhone))
+        {
+            <a href="@ContactHref">Questions? Call @Brand.ContactPhone</a>
+        }
+        else
+        {
+            <a href="/shop">Shop the market <b aria-hidden="true">→</b></a>
+        }
     </div>
 
     <header class="site-header @(DriverSignedIn ? "driver-header" : "")">
         <a href="/" class="wordmark" aria-label="@(Brand?.Name ?? "Market") home">
-            @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath))
+            @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath) && !BrandLogoFailed)
             {
-                <img src="@Brand.LogoPath" alt="" class="brand-logo" />
+                <img src="@Brand.LogoPath" alt="" class="brand-logo" @onerror="OnBrandLogoError" />
             }
             else
             {
@@ -34,20 +41,6 @@
                 <button type="submit">Search</button>
             </form>
         }
-
-        <nav class="main-nav" aria-label="Main navigation">
-            @if (DriverSignedIn)
-            {
-                <a href="/delivery">My deliveries</a>
-            }
-            else
-            {
-                <a href="/shop">Shop all</a>
-                <a href="/#departments">Departments</a>
-                <a href="/shop?sort=newest">New arrivals</a>
-                <a href="/#our-story">Our market</a>
-            }
-        </nav>
 
         <div class="header-actions">
             @if (DriverSignedIn)
@@ -77,6 +70,21 @@
                 </a>
             }
         </div>
+
+        <nav class="main-nav" aria-label="Main navigation">
+            @if (DriverSignedIn)
+            {
+                <a href="/delivery">My deliveries</a>
+            }
+            else
+            {
+                <a class="all-categories-link" href="/#departments"><span aria-hidden="true">☷</span> Explore all categories <b aria-hidden="true">⌄</b></a>
+                <a href="/shop">Shop all</a>
+                <a href="/#departments">Departments</a>
+                <a href="/shop?sort=newest">New arrivals</a>
+                <a href="/#our-story">About the market</a>
+            }
+        </nav>
     </header>
 
     <main>@Body</main>
@@ -84,9 +92,9 @@
     <footer class="site-footer">
         <div class="footer-top">
             <a href="/" class="wordmark footer-mark" aria-label="@(Brand?.Name ?? "Market") home">
-                @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath))
+                @if (!string.IsNullOrWhiteSpace(Brand?.LogoPath) && !BrandLogoFailed)
                 {
-                    <img src="@Brand.LogoPath" alt="" class="brand-logo" />
+                    <img src="@Brand.LogoPath" alt="" class="brand-logo" @onerror="OnBrandLogoError" />
                 }
                 else
                 {
@@ -118,6 +126,7 @@
     private int CartCount;
     private bool SignedIn;
     private bool DriverSignedIn;
+    private bool BrandLogoFailed;
     private ShoppingCart Basket = ShoppingCart.Empty;
     private string SignInHref => Basket.Items.Count == 0 ? "/account/login" :
         $"/account/login?returnUrl={Uri.EscapeDataString("/cart?items=" + string.Join(',', Basket.Items.Select(i => $"{i.ProductId}:{i.Quantity}")))}";
@@ -137,6 +146,8 @@
         await RefreshCartAsync();
         UiState.CartChanged += OnCartChanged;
     }
+
+    private void OnBrandLogoError() => BrandLogoFailed = true;
 
     private async Task RefreshCartAsync()
     {

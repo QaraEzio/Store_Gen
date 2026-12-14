@@ -55,7 +55,7 @@
 #components-reconnect-modal p {
     margin: 0;
     color: #4f6255;
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1.6;
     text-align: center;
 }
@@ -68,7 +68,7 @@
     border-radius: 9px;
     background: #637a67;
     color: #fff;
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 600;
     transition: background .15s ease, transform .15s ease;
 }

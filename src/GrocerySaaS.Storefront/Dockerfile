@@ -9,6 +9,6 @@ WORKDIR /app
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 COPY --from=build /app/publish .
-RUN mkdir -p /app/wwwroot/uploads /var/lib/grocery-saas/customer-keys && chown -R $APP_UID:$APP_UID /app/wwwroot/uploads /var/lib/grocery-saas
+RUN mkdir -p /app/wwwroot/uploads /app/tenant-logos /var/lib/grocery-saas/customer-keys && chown -R $APP_UID:$APP_UID /app/wwwroot/uploads /app/tenant-logos /var/lib/grocery-saas
 USER $APP_UID
 ENTRYPOINT ["dotnet", "GrocerySaaS.Storefront.dll"]

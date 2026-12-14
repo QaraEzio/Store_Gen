@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 var keyPath = builder.Configuration["DataProtection:KeysPath"] ?? Path.Combine(builder.Environment.ContentRootPath, ".keys");
@@ -87,6 +88,17 @@ builder.Services.AddScoped<CircuitHandler, StorefrontCircuitHandler>();
 
 builder.Services.AddHealthChecks().AddDbContextCheck<GroceryDbContext>("database");
 
+var storefrontWebRoot = builder.Environment.WebRootPath;
+if (string.IsNullOrWhiteSpace(storefrontWebRoot))
+    storefrontWebRoot = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+var tenantLogoDirectory = builder.Configuration["Storefront:TenantLogoDirectory"];
+if (string.IsNullOrWhiteSpace(tenantLogoDirectory))
+    tenantLogoDirectory = Path.Combine(storefrontWebRoot, "uploads", "tenant-logos");
+else if (!Path.IsPathRooted(tenantLogoDirectory))
+    tenantLogoDirectory = Path.Combine(builder.Environment.ContentRootPath, tenantLogoDirectory);
+tenantLogoDirectory = Path.GetFullPath(tenantLogoDirectory);
+if (!Directory.Exists(tenantLogoDirectory)) Directory.CreateDirectory(tenantLogoDirectory);
+
 var app = builder.Build();
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
@@ -105,6 +117,11 @@ app.Use(async (context, next) =>
 app.UseRouting();
 app.UseRateLimiter();
 app.UseMiddleware<StorefrontTenantResolutionMiddleware>();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(tenantLogoDirectory),
+    RequestPath = "/uploads/tenant-logos"
+});
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();

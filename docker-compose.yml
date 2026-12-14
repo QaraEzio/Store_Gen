@@ -91,6 +91,7 @@ services:
       ConnectionStrings__Default: ${DATABASE_CONNECTION_STRING:-Host=postgres;Port=5432;Database=${POSTGRES_DB:-grocery_saas};Username=${POSTGRES_USER:-grocery};Password=${POSTGRES_PASSWORD:-grocery_dev_password}}
       Tenant__RootDomain: yourbrand.com
       Storefront__DemoMode: "false"
+      Storefront__TenantLogoDirectory: /app/tenant-logos
       DataProtection__KeysPath: /var/lib/grocery-saas/customer-keys
       Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
       Email__Smtp__Host: mailhog
@@ -102,6 +103,7 @@ services:
       - "8083:8080"
     volumes:
       - shop_uploads:/app/wwwroot/uploads:ro
+      - portal_uploads:/app/tenant-logos:ro
       - customer_keys:/var/lib/grocery-saas/customer-keys
     depends_on:
       postgres:

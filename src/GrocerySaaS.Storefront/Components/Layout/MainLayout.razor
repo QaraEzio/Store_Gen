@@ -149,7 +149,12 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        try { Brand = await Store.GetBrandAsync(); }
+        var previousLogoPath = Brand?.LogoPath;
+        try
+        {
+            Brand = await Store.GetBrandAsync();
+            if (!string.Equals(previousLogoPath, Brand.LogoPath, StringComparison.Ordinal)) BrandLogoFailed = false;
+        }
         catch (Exception) { Brand = null; }
     }
 

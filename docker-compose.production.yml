@@ -90,6 +90,7 @@ services:
     environment:
       <<: *appenv
       Storefront__DemoMode: "false"
+      Storefront__TenantLogoDirectory: /app/tenant-logos
       DataProtection__KeysPath: /var/lib/grocery-saas/keys
       Stripe__SecretKey: ${STRIPE_SECRET_KEY}
       Email__Smtp__Host: ${SMTP_HOST}
@@ -98,7 +99,7 @@ services:
       Email__Smtp__Username: ${SMTP_USERNAME}
       Email__Smtp__Password: ${SMTP_PASSWORD}
       Email__Smtp__FromAddress: ${SMTP_FROM}
-    volumes: [customer_keys:/var/lib/grocery-saas/keys, shop_uploads:/app/wwwroot/uploads:ro]
+    volumes: [customer_keys:/var/lib/grocery-saas/keys, shop_uploads:/app/wwwroot/uploads:ro, portal_uploads:/app/tenant-logos:ro]
     networks: [backend, edge]
     labels:
       - traefik.enable=true

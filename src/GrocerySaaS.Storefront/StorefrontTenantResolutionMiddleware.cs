@@ -7,8 +7,11 @@ public sealed class StorefrontTenantResolutionMiddleware(RequestDelegate next,
 {
     private readonly string _rootDomain = (configuration["Tenant:RootDomain"] ?? "yourbrand.com")
         .Trim('.').ToLowerInvariant();
-    private readonly bool _demoMode = environment.IsDevelopment() && configuration.GetValue<bool>("Storefront:DemoMode");
-    private readonly string _demoSubdomain = configuration["Storefront:DemoSubdomain"] ?? "freshmarket";
+    private readonly bool _isDevelopment = environment.IsDevelopment();
+    private readonly string _defaultSubdomain = configuration[
+        environment.IsDevelopment() && configuration.GetValue<bool>("Storefront:DemoMode")
+            ? "Storefront:DemoSubdomain" : "Storefront:DefaultSubdomain"]
+        ?? configuration["Storefront:DemoSubdomain"] ?? "freshmarket";
 
     public async Task InvokeAsync(HttpContext context, ITenantContext tenantContext, ITenantResolver resolver)
     {
@@ -51,6 +54,6 @@ public sealed class StorefrontTenantResolutionMiddleware(RequestDelegate next,
         }
         if (prefix is { Length: > 0 and <= 63 } && !prefix.Contains('.') &&
             prefix.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')) return prefix;
-        return _demoMode ? _demoSubdomain : null;
+        return _isDevelopment ? _defaultSubdomain : null;
     }
 }

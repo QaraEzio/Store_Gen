@@ -38,13 +38,32 @@ h1 em, h2 em { color: var(--brand); font-style: normal; font-weight: 550; }
 .store-shell {
     --brand: #587362;
     --brand-deep: #425a49;
+    --brand-secondary: #e5b86a;
     --brand-soft: #e8eddf;
+    --brand-tint: #f0f4eb;
+    --brand-border: #dbe4d7;
+    --brand-muted: #617a66;
+    --brand-secondary-soft: #f6f4eb;
+    --brand-secondary-border: #eadfbd;
+    --brand-secondary-ink: #2b352e;
+    --brand-on: #fff;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     overflow: clip;
     background: var(--canvas);
     color: var(--ink);
+}
+@supports (color: color-mix(in srgb, white 50%, black)) {
+    .store-shell {
+        --brand-deep: color-mix(in srgb, var(--brand) 32%, #202a22);
+        --brand-soft: color-mix(in srgb, var(--brand) 12%, white);
+        --brand-tint: color-mix(in srgb, var(--brand) 7%, white);
+        --brand-border: color-mix(in srgb, var(--brand) 24%, #dbe4d7);
+        --brand-muted: color-mix(in srgb, var(--brand) 12%, #526457);
+        --brand-secondary-soft: color-mix(in srgb, var(--brand-secondary) 14%, white);
+        --brand-secondary-border: color-mix(in srgb, var(--brand-secondary) 28%, #eadfbd);
+    }
 }
 .store-shell main { flex: 1 0 auto; }
 .visually-hidden {
@@ -1293,4 +1312,283 @@ h1 em, h2 em { color: var(--brand); font-style: normal; font-weight: 550; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Tenant branding follows the primary and secondary colors saved in Super Admin. */
+.store-shell .button-primary,
+.store-shell .btn-primary,
+.store-shell .hero-shop-button,
+.store-shell .add-button {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--brand-on, #fff);
+}
+.store-shell .button-primary:hover,
+.store-shell .btn-primary:hover,
+.store-shell .hero-shop-button:hover,
+.store-shell .add-button:hover {
+    border-color: var(--brand-deep);
+    background: var(--brand-deep);
+    color: #fff;
+}
+.store-shell .button-soft,
+.store-shell .btn-soft,
+.store-shell .button-outline,
+.store-shell .btn-outline {
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand-deep);
+}
+.store-shell .text-link,
+.store-shell .announcement a,
+.store-shell .main-nav a:hover,
+.store-shell .home-department-heading a,
+.store-shell .department-link-all,
+.store-shell .hero-secondary-link,
+.store-shell .product-name:hover,
+.store-shell .cart-product-name:hover,
+.store-shell .promo-card-link,
+.store-shell .breadcrumbs a,
+.store-shell .sidebar-title > a,
+.store-shell .side-category.selected,
+.store-shell .clear-search,
+.store-shell .back-link,
+.store-shell .account-nav a.active,
+.store-shell .account-nav a:hover,
+.store-shell .signout-link,
+.store-shell .address-card-actions button,
+.store-shell .driver-customer a,
+.store-shell .all-categories-link b,
+.store-shell .hero-points b,
+.store-shell .hero-image-caption b,
+.store-shell .empty-note a,
+.store-shell .hero-copy h1 em,
+.store-shell .confirmation-hero h1 em,
+.store-shell .quick-category-row a:hover {
+    color: var(--brand-deep);
+}
+.store-shell .main-nav a:not(.button):not(.btn):hover,
+.store-shell .text-link:hover,
+.store-shell .hero-secondary-link:hover,
+.store-shell .back-link:hover {
+    color: var(--brand-deep);
+}
+.store-shell .announcement-mark,
+.store-shell .hero-promo-label > span {
+    color: var(--brand-secondary);
+}
+.store-shell .brand-spark,
+.store-shell .highlight-icon,
+.store-shell .quick-category-row a > span,
+.store-shell .catalog-empty-mark,
+.store-shell .empty-symbol,
+.store-shell .empty-bag,
+.store-shell .empty-icon,
+.store-shell .cash-icon,
+.store-shell .address-icon,
+.store-shell .step-number,
+.store-shell .checkout-progress-step.active b,
+.store-shell .payment-note > span:first-child {
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand-deep);
+}
+.store-shell .brand-spark { background: var(--brand-tint); }
+.store-shell .bag-count {
+    border: 1px solid var(--brand-secondary-border);
+    background: var(--brand-secondary-soft);
+    color: var(--brand-secondary-ink);
+}
+.store-shell .announcement {
+    border-color: var(--brand-border);
+    background: var(--brand-tint);
+}
+.store-shell .header-search button {
+    background: var(--brand);
+    color: var(--brand-on, #fff);
+}
+.store-shell .header-search button:hover { background: var(--brand-deep); color: #fff; }
+.store-shell .all-categories-link,
+.store-shell .side-category.selected,
+.store-shell .search-box button,
+.store-shell .add-button:not(:hover) {
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand-deep);
+}
+.store-shell .sale-pill {
+    border-color: var(--brand-secondary-border);
+    background: var(--brand-secondary-soft);
+    color: var(--brand-secondary-ink);
+}
+.store-shell .product-placeholder {
+    background: radial-gradient(circle at 50% 42%, #fff 0%, var(--brand-tint) 58%, var(--brand-soft) 100%);
+    color: var(--brand-muted);
+}
+.store-shell .side-category.selected span,
+.store-shell .product-placeholder span,
+.store-shell .sort-control select:focus,
+.store-shell .price-input:focus-within {
+    color: var(--brand-muted);
+}
+.store-shell .header-search:focus-within,
+.store-shell .search-box:focus-within {
+    border-color: var(--brand-muted);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.store-shell .side-category.selected,
+.store-shell .quick-category-row a:hover > span,
+.store-shell .checkout-progress-step.active b,
+.store-shell .checkout-address.chosen,
+.store-shell .payment-choice.selected {
+    border-color: var(--brand-border);
+    background-color: var(--brand-tint);
+}
+.store-shell .checkout-progress-step.active,
+.store-shell .checkout-address.chosen .radio-mark,
+.store-shell .payment-choice.selected .payment-radio {
+    color: var(--brand-deep);
+}
+.store-shell .checkout-address.chosen .radio-mark,
+.store-shell .payment-choice.selected .payment-radio {
+    border-color: var(--brand);
+    background: var(--brand);
+    color: var(--brand-on, #fff);
+}
+.store-shell .checkout-progress-step.active b,
+.store-shell .step-number {
+    color: var(--brand-deep);
+}
+.store-shell .address-form input[type=checkbox],
+.store-shell .stack-form input[type=checkbox],
+.store-shell input[type=radio] {
+    accent-color: var(--brand);
+}
+.store-shell :is(a, button, input, select, textarea):focus-visible {
+    outline-color: var(--brand);
+}
+.store-shell .payment-choice:focus-within { outline-color: var(--brand); }
+.store-shell .footer-cta {
+    border-color: var(--brand-border);
+    background: var(--brand-tint);
+    color: var(--brand-deep);
+}
+.store-shell .button-soft:hover,
+.store-shell .btn-soft:hover,
+.store-shell .button-outline:hover,
+.store-shell .btn-outline:hover {
+    border-color: var(--brand-border);
+    background: var(--brand-tint);
+    color: var(--brand-deep);
+}
+.store-shell .add-button:disabled,
+.store-shell .add-button:disabled:hover {
+    border-color: #e5e7e3;
+    background: #f1f2ef;
+    color: #8f9991;
+    cursor: not-allowed;
+}
+.store-shell .icon-link:hover,
+.store-shell .logout-link:hover,
+.store-shell .bag-link:hover,
+.store-shell .department-link:hover {
+    background: var(--brand-tint);
+    color: var(--brand-deep);
+}
+.store-shell .icon-link:hover svg,
+.store-shell .logout-link:hover svg,
+.store-shell .bag-link:hover svg,
+.store-shell .header-search > svg,
+.store-shell .search-box > svg {
+    stroke: var(--brand-muted);
+}
+.store-shell .department-icon,
+.store-shell .detail-perks > div > span,
+.store-shell .cart-reassurance-icon,
+.store-shell .cart-lines-head b,
+.store-shell .mini-qty,
+.store-shell .empty-address > span,
+.store-shell .order-number-chip button,
+.store-shell .cod-confirm > span {
+    border-color: var(--brand-border);
+    background: var(--brand-soft);
+    color: var(--brand-deep);
+}
+.store-shell .empty-bag svg { stroke: var(--brand-deep); }
+.store-shell .product-card:hover { border-color: var(--brand-border); }
+.store-shell .department-link-all { border-color: var(--brand-border); }
+.store-shell .account-nav a.active,
+.store-shell .account-nav a:hover {
+    background: var(--brand-soft);
+}
+.store-shell .signout-link:hover,
+.store-shell .address-card-actions button:hover,
+.store-shell .close-form:hover,
+.store-shell .modal-close:hover,
+.store-shell .quantity-control button:hover,
+.store-shell .cart-quantity button:hover {
+    border-color: var(--brand-border);
+    background: var(--brand-tint);
+    color: var(--brand-deep);
+}
+.store-shell .address-form input:focus,
+.store-shell .address-form select:focus,
+.store-shell .stack-form input:focus,
+.store-shell .field:focus {
+    border-color: var(--brand-muted);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+    outline: 0;
+}
+.store-shell .checkout-address-text .area-label,
+.store-shell .address-fee,
+.store-shell .default-pill {
+    color: var(--brand-deep);
+}
+.store-shell .default-pill {
+    border: 1px solid var(--brand-border);
+    background: var(--brand-soft);
+}
+.store-shell .hero-wrap,
+.store-shell .story-band,
+.store-shell .site-footer {
+    border-color: var(--brand-border);
+    background: var(--brand-tint);
+}
+.store-shell .deals-section {
+    border-color: var(--brand-secondary-border);
+    background: var(--brand-secondary-soft);
+}
+.store-shell .deals-section .section-heading .eyebrow,
+.store-shell .promo-card-pantry .eyebrow {
+    color: var(--brand-secondary-ink);
+}
+.store-shell .promo-card-produce {
+    border-color: var(--brand-border);
+    background: linear-gradient(135deg, var(--brand-soft), var(--brand-tint));
+}
+.store-shell .promo-card-pantry {
+    border-color: var(--brand-secondary-border);
+    background: linear-gradient(135deg, var(--brand-secondary-soft), #fff);
+}
+.store-shell .promo-card-pantry .promo-card-link { color: var(--brand-deep); }
+.store-shell .page-intro {
+    border-color: var(--brand-border);
+    background: linear-gradient(120deg, var(--brand-soft), var(--brand-tint) 70%, var(--brand-secondary-soft));
+}
+.store-shell .confirmation-hero,
+.store-shell .tracking-hero {
+    border-color: var(--brand-border);
+    background: linear-gradient(120deg, var(--brand-soft), #fff 78%, var(--brand-tint));
+}
+.store-shell .loading-dot {
+    background: var(--brand);
+    box-shadow: 0 0 0 4px var(--brand-soft);
+    animation-name: brand-pulse-dot;
+}
+@keyframes brand-pulse-dot {
+    50% { box-shadow: 0 0 0 8px var(--brand-soft); }
+}
+.store-shell .customer-timeline li.current .timeline-dot {
+    border-color: var(--brand-border);
+    background: var(--brand);
 }

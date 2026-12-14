@@ -161,14 +161,14 @@ The customer order-history feature provides a management view; checkout is deliv
 4. Register with an email and a strong password or sign in to an existing Customer account. The account page lets a customer save, edit, set a default, and remove addresses; each address chooses a currently active delivery area.
 5. At checkout, select a saved address. The server recalculates catalog prices/stock, checks the delivery area's minimum, applies its fee, and places a **Cash on Delivery** order with address/item snapshots; the bag is cleared atomically. Stock is deducted only when Shop Admin confirms the order. The confirmation page shows the order number, items, delivery address, and total due on delivery.
 
-Local `dotnet run` in Development uses a dedicated SQLite demo database and sample `freshmarket` catalog so the UI can be previewed without PostgreSQL. This demo mode is development-only; Docker Compose explicitly disables it and uses PostgreSQL. To start the preview app directly:
+The Storefront's default Development configuration now uses the same PostgreSQL database as Super Admin and Shopkeeper Admin, so tenant colors and other settings saved in either admin portal are visible in the customer store. Start PostgreSQL and apply the migrations first (the simplest route is the Docker Compose setup above), then the Storefront can also be run directly:
 
 ```bash
 cd src/GrocerySaaS.Storefront
 dotnet run --urls http://0.0.0.0:8080
 ```
 
-Open the root preview host or `http://freshmarket.localhost:8080`; the middleware routes to the local `freshmarket` demo tenant. The demo accounts are created through storefront registration; do not use demo mode in production.
+Open `http://<subdomain>.localhost:8080` for the edited tenant. In the default shared-database Development setup, a request to the root preview host uses `Storefront:DefaultSubdomain` (default `freshmarket`); in demo mode it uses `Storefront:DemoSubdomain`. Reload the store page after changing branding in Super Admin to fetch the latest colors. For an offline UI-only preview, opt into the isolated SQLite demo with `Storefront__DemoMode=true` (`$env:Storefront__DemoMode = "true"` in PowerShell); that demo database intentionally does not receive changes made by Super Admin. Demo mode is development-only and must not be used in production.
 
 ## Tailwind development
 

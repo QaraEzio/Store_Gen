@@ -4,8 +4,8 @@
 @inject AuthenticationStateProvider AuthStateProvider
 
 <PageTitle>Your addresses</PageTitle>
-<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Your account</span></div><span class="eyebrow">YOUR LITTLE CORNER</span><h1>Delivery addresses<span>.</span></h1><p>Save your favorite doorstep. We’ll bring the good stuff right to you.</p></section>
-<div class="account-nav"><a class="active" href="/account/addresses">Addresses</a><a href="/cart">Your bag</a></div>
+<section class="page-intro compact-intro"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>Account</span></div><span class="eyebrow">ACCOUNT</span><h1>Delivery addresses</h1><p>Save delivery addresses for a faster checkout.</p></section>
+<div class="account-nav"><a class="active" href="/account/addresses">Addresses</a><a href="/cart">Shopping cart</a></div>
 <section class="address-page">
     <div class="address-list-heading"><div><span class="eyebrow">YOUR DOORSTEPS</span><h2>Saved addresses</h2></div><div class="address-header-actions"><a class="text-link signout-link" href="/account/logout">Sign out</a><button class="button button-outline" @onclick="NewAddress">＋ Add an address</button></div></div>
     @if (Addresses.Count == 0 && !ShowForm) { <div class="empty-address"><span>⌂</span><h3>No saved addresses yet.</h3><p>Add a delivery address and make checkout that much easier.</p><button class="text-link" @onclick="NewAddress">Add your first address <b>→</b></button></div> }

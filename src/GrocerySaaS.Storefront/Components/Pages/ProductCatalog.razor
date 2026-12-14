@@ -3,19 +3,101 @@
 @inject CustomerStorefrontService Store
 @inject NavigationManager Navigation
 
-<PageTitle>@(CurrentCategory?.Name ?? "Shop the market")</PageTitle>
+<PageTitle>@(CurrentCategory?.Name ?? "Shop all groceries")</PageTitle>
 
-<section class="catalog-head"><div class="breadcrumbs"><a href="/">Home</a><span>/</span><span>@(CurrentCategory?.Name ?? "The market")</span></div><span class="eyebrow">A LITTLE SOMETHING FOR EVERY TABLE</span><h1>@(CurrentCategory?.Name ?? "Shop the market")<em>.</em></h1><p>Good ingredients, everyday favorites, and the little things that make a meal.</p></section>
+<section class="catalog-head" aria-labelledby="catalog-heading">
+    <div class="catalog-head-inner">
+        <div class="breadcrumbs">
+            <a href="/">Home</a><span aria-hidden="true">/</span><span>@(CurrentCategory?.Name ?? "Shop")</span>
+        </div>
+        <div class="catalog-head-copy">
+            <span class="eyebrow">@(CurrentCategory?.Name is null ? "THE NEIGHBORHOOD MARKET" : "BROWSE DEPARTMENT")</span>
+            <h1 id="catalog-heading" tabindex="-1">@(CurrentCategory?.Name ?? "Shop all groceries")</h1>
+            <p>Everyday essentials and market favorites, all in one place.</p>
+        </div>
+    </div>
+</section>
 
-<div class="catalog-shell">
-    <aside class="catalog-sidebar"><span class="eyebrow">DEPARTMENTS</span><a class="side-category @(CategoryId is null ? "selected" : "")" href="/shop">Everything <span>→</span></a>@foreach (var category in Categories) { <a class="side-category @(CategoryId == category.Id ? "selected" : "")" href="/category/@category.Id">@category.Name <span>@category.ProductCount</span></a> }
-        <div class="filter-block"><span class="eyebrow">PRICE RANGE</span><label>From <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MinPrice" /></span></label><label>To <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MaxPrice" /></span></label><button class="text-link filter-apply" @onclick="LoadProductsAsync">Apply <span>→</span></button></div>
-    </aside>
+<div class="catalog-shell @(ShowDepartmentSidebar ? "" : "catalog-no-sidebar")">
+    @if (ShowDepartmentSidebar)
+    {
+        <aside class="catalog-sidebar" aria-label="Browse and filter products">
+            <div class="sidebar-title"><span class="eyebrow">DEPARTMENTS</span><a href="/shop">View all</a></div>
+            <nav class="sidebar-categories" aria-label="Product departments">
+                <a class="side-category @(CategoryId is null ? "selected" : "")" href="/shop" aria-current="@(CategoryId is null ? "page" : null)">Everything <span>@Products.Count</span></a>
+                @foreach (var category in Categories)
+                {
+                    <a class="side-category @(CategoryId == category.Id ? "selected" : "")" href="/category/@category.Id" aria-current="@(CategoryId == category.Id ? "page" : null)">@category.Name <span>@category.ProductCount</span></a>
+                }
+            </nav>
+            <div class="filter-block">
+                <span class="eyebrow">PRICE RANGE</span>
+                <div class="price-fields">
+                    <label>From <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MinPrice" aria-label="Minimum price" /></span></label>
+                    <label>To <span class="price-input"><span>$</span><input type="number" min="0" step="1" @bind="MaxPrice" aria-label="Maximum price" /></span></label>
+                    <button class="text-link filter-apply" type="button" @onclick="LoadProductsAsync">Apply <span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+        </aside>
+    }
+
     <div class="catalog-main">
-        <div class="catalog-toolbar"><div class="search-box"><span>⌕</span><input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Find something good…" aria-label="Search products"/><button aria-label="Search" @onclick="LoadProductsAsync">↗</button></div><label class="sort-control"><span>Sort by</span><select @bind="Sort" @bind:after="LoadProductsAsync"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label></div>
-        <div class="result-line"><span>@Products.Count @(Products.Count == 1 ? "good thing" : "good things") to choose from</span>@if (!string.IsNullOrWhiteSpace(SearchText)) { <button class="clear-search" @onclick="ClearSearchAsync">Clear search ×</button> }</div>
-        @if (Products.Count > 0) { <div class="product-grid">@foreach (var product in Products) { <ProductCard Product="product" Currency="@CurrencyCode" /> }</div> }
-        else { <div class="empty-state"><span>☼</span><h2>No good things found just yet.</h2><p>Try a different search or browse another department.</p><a href="/shop" class="button button-primary">See everything</a></div> }
+        <div class="catalog-toolbar">
+            <div class="search-box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                <input @bind="SearchText" @bind:event="oninput" @bind:after="SearchChangedAsync" placeholder="Search this market" aria-label="Search products" />
+                @if (!string.IsNullOrWhiteSpace(SearchText))
+                {
+                    <button class="search-clear-button" type="button" aria-label="Clear search" @onclick="ClearSearchAsync">×</button>
+                }
+            </div>
+            @if (Products.Count > 0)
+            {
+                <label class="sort-control"><span>Sort</span><select @bind="Sort" @bind:after="LoadProductsAsync" aria-label="Sort products"><option value="featured">Featured</option><option value="newest">Newest</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name A–Z</option></select></label>
+            }
+        </div>
+        <div class="result-line">
+            <span>@Products.Count @(Products.Count == 1 ? "item" : "items")</span>
+            @if (!string.IsNullOrWhiteSpace(SearchText))
+            {
+                <span class="search-context">Results for “@SearchText”</span>
+            }
+        </div>
+        @if (Products.Count > 0)
+        {
+            <div class="product-grid">
+                @foreach (var product in Products)
+                {
+                    <ProductCard Product="product" Currency="@CurrencyCode" />
+                }
+            </div>
+        }
+        else
+        {
+            <section class="catalog-empty-state" aria-live="polite">
+                <span class="catalog-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg></span>
+                <div class="catalog-empty-copy">
+                    <span class="eyebrow">@EmptyEyebrow</span>
+                    <h2>@EmptyTitle</h2>
+                    <p>@EmptyMessage</p>
+                    <div class="catalog-empty-actions">
+                        @if (!string.IsNullOrWhiteSpace(SearchText))
+                        {
+                            <button class="button button-outline" type="button" @onclick="ClearSearchAsync">Clear search</button>
+                            <a href="/shop" class="text-link">Browse all groceries <span aria-hidden="true">→</span></a>
+                        }
+                        else if (CategoryId is not null || MinPrice is not null || MaxPrice is not null)
+                        {
+                            <a href="/shop" class="button button-primary">Reset filters <span aria-hidden="true">→</span></a>
+                        }
+                        else
+                        {
+                            <a href="/" class="button button-outline">Back to home <span aria-hidden="true">→</span></a>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
     </div>
 </div>
 
@@ -35,6 +117,23 @@
     private decimal? MaxPrice;
     private CancellationTokenSource? _searchDelay;
     private string CurrencyCode => Brand?.Currency ?? "USD";
+    private bool ShowDepartmentSidebar => Categories.Count > 0 || Products.Count > 0;
+    private bool HasPriceFilter => MinPrice is not null || MaxPrice is not null;
+    private string EmptyEyebrow => !string.IsNullOrWhiteSpace(SearchText) ? "SEARCH" : CategoryId is not null || HasPriceFilter ? "FILTERED RESULTS" : "MARKET UPDATE";
+    private string EmptyTitle => !string.IsNullOrWhiteSpace(SearchText)
+        ? "No matches this time."
+        : CategoryId is not null
+            ? "This aisle is quiet right now."
+            : HasPriceFilter
+                ? "Nothing in this price range."
+                : "Our online shelves are empty right now.";
+    private string EmptyMessage => !string.IsNullOrWhiteSpace(SearchText)
+        ? "Try a different word, or clear your search to see everything in the market."
+        : CategoryId is not null
+            ? "Try another department or browse the full market instead."
+            : HasPriceFilter
+                ? "Adjust the price range or reset your filters to browse all groceries."
+                : "There are no groceries listed yet. Please check back soon.";
 
     protected override async Task OnParametersSetAsync()
     {
